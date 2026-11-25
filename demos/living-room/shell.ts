@@ -1,0 +1,300 @@
+import * as THREE from 'three';
+import { box, boxSpan, boxUV, mesh } from '../../packages/room-runtime/helpers';
+import { buildWall, type WallDef } from '../../packages/room-runtime/walls';
+import type { Mats } from './materials';
+
+/**
+ * Architecture of the November 25 living-room scan, in room meters (floor y = 0).
+ * Wall faces come from the LiDAR mesh's vertical planes (RoomPlan's beautified walls were
+ * up to 9 cm off and missed the dining wing's outline). North (−z) is the terrace facade.
+ */
+
+/** The ceiling rises toward the south: 2.30 m at the dining window, 2.69 m at the south wall. */
+export const ceilingAt = (z: number) => 2.49 + 0.055 * z;
+export const CEILING_MAX = ceilingAt(3.55);
+
+/** Interior floor outline (x, z), counter-clockwise seen from above */
+export const POLYGON: [number, number][] = [
+  [3.24, -1.45], [3.24, 3.55], [-1.06, 3.55], [-1.06, -0.45], [-1.18, -0.45], [-1.18, 0.46],
+  [-3.18, 0.46], [-3.18, -3.57], [-0.35, -3.57], [-0.35, -1.45],
+];
+
+export function insideRoom(x: number, z: number) {
+  let inside = false;
+  for (let i = 0, j = POLYGON.length - 1; i < POLYGON.length; j = i++) {
+    const [xi, zi] = POLYGON[i], [xj, zj] = POLYGON[j];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+const UP = new THREE.Vector3(0, 1, 0);
+/** Wall from a to b, a → b running left to right as seen from inside the room (u × up = n). */
+function wall(name: string, a: [number, number], b: [number, number], extra: Partial<WallDef> = {}): WallDef {
+  const origin = new THREE.Vector3(a[0], 0, a[1]);
+  const d = new THREE.Vector3(b[0] - a[0], 0, b[1] - a[1]);
+  const length = d.length();
+  const u = d.normalize();
+  const n = new THREE.Vector3().crossVectors(u, UP);
+  const top = Math.max(ceilingAt(a[1]), ceilingAt(b[1])) + 0.02;
+  return { name, origin, u, n, length, thickness: 0.2, openings: [], panels: [], crown: false, height: top, baseboardGaps: [[0, length]], ...extra };
+}
+
+/** Window glazing: French windows (north facade) span x −0.26…3.06, glass 0.17 m behind the wall face */
+export const FACADE_Z = -1.45;
+export const STEP = { z0: -1.63, z1: -1.3, h: 0.14 };
+export const WINDOW = { x0: -0.26, x1: 3.06, top: 2.2 };
+export const DINING_WINDOW = { x0: -1.36, x1: -0.66, sill: 1.0, head: 2.2 };
+export const DOOR = { x0: -0.86, x1: -0.04, h: 2.1 };
+
+export const WALLS: WallDef[] = [
+  wall('facade', [-0.35, FACADE_Z], [3.24, FACADE_Z], {
+    thickness: 0.3, ext: [0, 0.3], // inside corner at the dining glazing: no overlap
+    openings: [{ kind: 'rect', u0: WINDOW.x0 + 0.35, u1: WINDOW.x1 + 0.35, v0: 0, v1: WINDOW.top }],
+  }),
+  wall('east', [3.24, FACADE_Z], [3.24, 3.55]),
+  wall('south', [3.24, 3.55], [-1.06, 3.55], {
+    openings: [{ kind: 'rect', u0: 3.24 - DOOR.x1, u1: 3.24 - DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
+  }),
+  wall('west', [-1.06, 3.55], [-1.06, -0.45], { thickness: 0.12, ext: [0.3, 0] }),
+  wall('kitchen-east', [-1.18, -0.45], [-1.18, 0.46], { thickness: 0.12, ext: [0, 0.3] }),
+  wall('kitchen-south', [-1.18, 0.46], [-3.18, 0.46], { ext: [0, 0.3] }), // no overlap through the thin west wall
+  wall('dining-west', [-3.18, 0.46], [-3.18, -3.57]),
+  wall('dining-north', [-3.18, -3.57], [-0.35, -3.57], {
+    thickness: 0.35,
+    openings: [{ kind: 'rect', u0: DINING_WINDOW.x0 + 3.18, u1: DINING_WINDOW.x1 + 3.18, v0: DINING_WINDOW.sill, v1: DINING_WINDOW.head }],
+  }),
+  // glazed onto the recessed terrace (mesh shows no wall surface here, only frames)
+  wall('dining-east', [-0.35, -3.57], [-0.35, FACADE_Z], {
+    thickness: 0.3, ext: [0.3, 0],
+    openings: [{ kind: 'rect', u0: 0.12, u1: 2.0, v0: 0, v1: WINDOW.top }],
+  }),
+];
+
+/** Mount an object in wall coordinates: local +x along u, +y up, +z into the room. */
+export function onWall<T extends THREE.Object3D>(obj: T, w: WallDef, u: number, v: number, out = 0): T {
+  obj.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(w.u, UP, w.n));
+  obj.position.copy(w.origin).addScaledVector(w.u, u).add(new THREE.Vector3(0, v, 0)).addScaledVector(w.n, out);
+  return obj;
+}
+
+/** Horizontal shape in x/z → geometry at height y(x, z), facing up or down */
+function flat(points: [number, number][], y: (x: number, z: number) => number, down: boolean) {
+  const shape = new THREE.Shape(points.map(([x, z]) => new THREE.Vector2(x, z)));
+  const g = new THREE.ShapeGeometry(shape);
+  const pos = g.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getY(i);
+    pos.setXYZ(i, x, y(x, z), z);
+  }
+  // shape lies in x/z with +y normal after the remap only if the winding is clockwise in x/z
+  const idx = g.getIndex()!;
+  const flip = !down; // ShapeGeometry's CCW (x,y) winding becomes downward-facing in (x,z)
+  if (flip) for (let i = 0; i < idx.count; i += 3) { const a = idx.getX(i); idx.setX(i, idx.getX(i + 2)); idx.setX(i + 2, a); }
+  g.computeVertexNormals();
+  boxUV(g);
+  return g;
+}
+
+/** Baseboard: 6 cm oak skirting, as in the photos (14, 24, 150) */
+function skirting(w: WallDef, m: Mats, from = 0, to = w.length) {
+  const g = new THREE.Group();
+  const b = mesh(new THREE.BoxGeometry(to - from, 0.06, 0.014), m.skirting, 'baseboard');
+  onWall(b, w, (from + to) / 2, 0.03, 0.007);
+  g.add(b);
+  return g;
+}
+
+/**
+ * Wooden French windows, cream painted, set back in the wall reveal (photos 0, 18, 20, 156, 159, 162).
+ * Built in wall coordinates: x = u along the wall, y up, z = out of the wall (negative = into the reveal).
+ * `sashes` are [u0, u1] leaves; gaps between consecutive leaves become fixed piers.
+ */
+function glazing(m: Mats, w: WallDef, sashes: [number, number][], bottom: number, top: number, name: string) {
+  const g = new THREE.Group();
+  g.name = name;
+  const zG = -0.2;
+  const frame = (x0: number, x1: number, y0: number, y1: number, z: number, d: number) => g.add(boxSpan([x0, y0, z - d / 2], [x1, y1, z + d / 2], m.windowFrame));
+  const u0 = sashes[0][0] - 0.07, u1 = sashes[sashes.length - 1][1] + 0.07;
+  frame(u0, u0 + 0.07, bottom, top, zG, 0.1);
+  frame(u1 - 0.07, u1, bottom, top, zG, 0.1);
+  frame(u0, u1, top - 0.08, top, zG, 0.1);
+  for (let i = 1; i < sashes.length; i++) if (sashes[i][0] > sashes[i - 1][1] + 0.01) frame(sashes[i - 1][1], sashes[i][0], bottom, top, zG, 0.12);
+  for (const [x0, x1] of sashes) {
+    const s = 0.075, t = top - 0.08;
+    frame(x0, x0 + s, bottom, t, zG + 0.02, 0.06);
+    frame(x1 - s, x1, bottom, t, zG + 0.02, 0.06);
+    frame(x0, x1, bottom, bottom + 0.1, zG + 0.02, 0.06);
+    frame(x0, x1, t - s, t, zG + 0.02, 0.06);
+    const glass = mesh(new THREE.PlaneGeometry(x1 - x0 - 2 * s, t - s - bottom - 0.1), m.glass, 'glass');
+    glass.position.set((x0 + x1) / 2, (bottom + 0.1 + t - s) / 2, zG + 0.01);
+    glass.castShadow = false;
+    g.add(glass);
+    g.add(box([0.02, 0.14, 0.03], [x1 - 0.04, 1.05, zG + 0.065], m.brushedSteel));
+  }
+  return onWall(g, w, 0, 0, 0);
+}
+
+/** Marble step inside the glazing, along the facade and the dining wing's terrace side (photos 18, 156, 159) */
+function windowStep(m: Mats) {
+  const g = new THREE.Group();
+  g.add(boxSpan([-0.35, 0, STEP.z0], [3.24, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([-0.35, 0, STEP.z1], [3.24, 0.05, STEP.z1 + 0.012], m.skirting));
+  g.add(boxSpan([-0.67, 0, -3.57], [-0.2, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([-0.682, 0, -3.57], [-0.67, 0.05, STEP.z1], m.skirting));
+  return g;
+}
+
+/** Simple casement window set in the dining wall reveal, radiator below (photos 18, 20) */
+function diningWindow(m: Mats) {
+  const g = new THREE.Group();
+  const { x0, x1, sill, head } = DINING_WINDOW;
+  const z = -3.57 - 0.22;
+  const frame = (a: number, b: number, c: number, d: number) => g.add(boxSpan([a, c, z - 0.035], [b, d, z + 0.035], m.windowFrame));
+  frame(x0, x0 + 0.07, sill, head); frame(x1 - 0.07, x1, sill, head);
+  frame(x0, x1, sill, sill + 0.08); frame(x0, x1, head - 0.08, head);
+  const glass = mesh(new THREE.PlaneGeometry(x1 - x0 - 0.14, head - sill - 0.16), m.glass, 'glass');
+  glass.position.set((x0 + x1) / 2, (sill + head) / 2, z + 0.01);
+  glass.castShadow = false;
+  g.add(glass);
+  g.add(boxSpan([x0 - 0.03, sill - 0.02, -3.57 - 0.24], [x1 + 0.03, sill, -3.57 + 0.02], m.windowFrame)); // sill board
+  g.add(radiator(m, (x0 + x1) / 2, -3.57 + 0.06, 0, 0.78, 0.55));
+  return g;
+}
+
+/** Panel radiator: vertical ribs (photos 4, 120, 129). rotY 0 = against a north wall. */
+export function radiator(m: Mats, x: number, z: number, rotY: number, width: number, height = 0.6) {
+  const g = new THREE.Group();
+  const ribs = Math.round(width / 0.035);
+  for (let i = 0; i < ribs; i++) {
+    g.add(box([0.022, height, 0.07], [-width / 2 + (i + 0.5) * (width / ribs), 0.15 + height / 2, 0], m.radiator));
+  }
+  g.add(box([width, 0.02, 0.08], [0, 0.15 + height, 0], m.radiator));
+  g.position.set(x, 0, z);
+  g.rotation.y = rotY;
+  return g;
+}
+
+/** Six-panel hallway door, open flat against the west wall (photos 14, 24, 195) */
+function doorLeaf(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'door';
+  const w = DOOR.x1 - DOOR.x0 - 0.02, h = DOOR.h - 0.01, t = 0.04;
+  g.add(box([w, h, t], [w / 2, h / 2, 0], m.doorPaint));
+  // raised panels: 2 columns × 3 rows on the visible face
+  const rows = [[0.12, 0.85], [0.95, 1.55], [1.65, 1.98]];
+  for (const [y0, y1] of rows) for (const c of [0, 1]) {
+    const pw = (w - 0.27) / 2;
+    const x0 = 0.1 + c * (pw + 0.07);
+    g.add(box([pw, y1 - y0, 0.012], [x0 + pw / 2, (y0 + y1) / 2, t / 2 + 0.006], m.doorPaint));
+  }
+  g.add(box([0.03, 0.2, 0.01], [w - 0.07, 1.02, t / 2 + 0.015], m.brass));
+  g.add(box([0.12, 0.02, 0.02], [w - 0.1, 1.05, t / 2 + 0.03], m.brass));
+  // hinge at the west jamb; opened ~95° so it rests along the west wall
+  g.position.set(DOOR.x0 + 0.01, 0, 3.55 - 0.03);
+  g.rotation.y = Math.PI / 2 + 0.06;
+  return g;
+}
+
+/** Hallway seen through the open door: oak floor, kilim runner, white walls (photos 14, 24) */
+function hallway(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'hallway';
+  const z0 = 3.75, z1 = 5.2;
+  g.add(boxSpan([-2.4, -0.02, z0], [1.0, 0, z1], m.floor));
+  g.add(boxSpan([-2.4, 0, z1], [1.0, 2.6, z1 + 0.1], m.wall));
+  g.add(boxSpan([-2.4, 2.6, z0], [1.0, 2.7, z1], m.ceiling));
+  g.add(boxSpan([-1.6, 0, 4.15], [0.8, 0.006, 4.85], m.kilim));
+  g.add(boxSpan([0.2, 0, z1 - 0.45], [0.9, 0.9, z1], m.whiteCabinet));
+  return g;
+}
+
+/** Terrace beyond the facade with dusk rooftops behind (photos 156, 159, 162) */
+function terrace(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'terrace';
+  g.add(boxSpan([-0.35, -0.02, -4.3], [4.2, 0.1, FACADE_Z - 0.3], m.terraceTile));
+  // glass/steel railing and a privacy screen
+  for (let x = -0.3; x <= 4.2; x += 1.1) g.add(box([0.04, 1.0, 0.04], [x, 0.6, -4.25], m.iron));
+  g.add(boxSpan([-0.35, 1.08, -4.28], [4.2, 1.12, -4.22], m.iron));
+  const rail = mesh(new THREE.PlaneGeometry(4.55, 0.9), m.glass, 'railing-glass');
+  rail.position.set(1.93, 0.6, -4.25);
+  rail.castShadow = false;
+  g.add(rail);
+  for (const [x, z, r, h] of [[0.2, -2.2, 0.22, 0.4], [2.6, -2.0, 0.18, 0.35], [3.5, -3.6, 0.25, 0.45]] as const) {
+    const pot = mesh(new THREE.CylinderGeometry(r, r * 0.8, h, 20), m.terracotta, 'planter');
+    pot.position.set(x, 0.1 + h / 2, z);
+    g.add(pot);
+    const leaves = mesh(new THREE.IcosahedronGeometry(r * 1.4, 1), m.foliage, 'foliage');
+    leaves.position.set(x, 0.1 + h + r, z);
+    leaves.scale.set(1, 1.3, 1);
+    g.add(leaves);
+  }
+  return g;
+}
+
+/** Rooftops at dusk, only seen through the windows: hidden with the ceiling in overhead views */
+function backdrop(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'dusk-backdrop';
+  const sky = mesh(new THREE.PlaneGeometry(16, 6), m.dusk, 'dusk');
+  sky.position.set(1.4, 2.0, -7.5);
+  sky.castShadow = sky.receiveShadow = false;
+  const side = sky.clone();
+  side.position.set(-6.5, 2.0, -2.5);
+  side.rotation.y = Math.PI / 2;
+  g.add(sky, side);
+  return g;
+}
+
+export function buildShell(m: Mats) {
+  const walls = WALLS.map((def) => {
+    const group = buildWall({ ...def, material: m.wall, trimMaterial: m.wall });
+    if (def.name !== 'facade') group.add(skirting(def, m));
+    return { def, group };
+  });
+  // south wall: skirting stops at the door; facade carries none (the step runs along it)
+  const south = walls[2];
+  south.group.remove(south.group.children[south.group.children.length - 1]);
+  south.group.add(skirting(south.def, m, 0, 3.24 - DOOR.x1 - 0.09), skirting(south.def, m, 3.24 - DOOR.x0 + 0.09, south.def.length));
+
+  const floor = new THREE.Group();
+  floor.name = 'floor';
+  const oak = mesh(flat(POLYGON, () => 0, false), m.floor, 'oak-floor');
+  oak.castShadow = false;
+  floor.add(oak);
+  // kitchen tiles: the strip along the west wall (photo 105)
+  const tiles = mesh(flat([[-1.18, 0.46], [-3.18, 0.46], [-3.18, -1.35], [-1.18, -1.35]], () => 0.003, false), m.tile, 'tiles');
+  tiles.castShadow = false;
+  floor.add(tiles);
+  // floor continues under the facade into the window reveal
+  floor.add(boxSpan([-0.35, -0.02, FACADE_Z - 0.3], [3.24, 0, FACADE_Z], m.floor));
+
+  const ceiling = new THREE.Group();
+  ceiling.name = 'ceiling';
+  const plane = mesh(flat(POLYGON, (_x, z) => ceilingAt(z), true), m.ceiling, 'ceiling');
+  plane.castShadow = false;
+  ceiling.add(plane);
+  // window head soffit along the facade, continuing as a header over the dining opening (photos 18, 111, 135)
+  const soffit = new THREE.Group();
+  soffit.add(boxSpan([-1.06, 2.2, -1.62], [3.24, ceilingAt(-1.3) + 0.02, -1.3], m.ceiling));
+  ceiling.add(soffit, backdrop(m));
+
+  const extras = new THREE.Group();
+  extras.name = 'architecture';
+  extras.add(windowStep(m), diningWindow(m));
+  // facade: balcony door, fixed pier, triple window; dining side: two leaves and a fixed light
+  walls[0].group.add(glazing(m, WALLS[0], [[0.16, 0.87], [1.01, 1.81], [1.81, 2.61], [2.61, 3.34]], STEP.h, WINDOW.top, 'facade-windows'));
+  walls[8].group.add(glazing(m, WALLS[8], [[0.19, 0.95], [0.95, 1.93]], STEP.h, WINDOW.top, 'terrace-door'));
+  // outside views hide with the wall they are seen through (dollhouse cutaway)
+  walls[0].group.add(terrace(m));
+  walls[2].group.add(hallway(m));
+  // door leaf belongs to the west wall so the cutaway hides it with that wall
+  walls[3].group.add(doorLeaf(m));
+  // living-room radiator under the travel poster, east wall north end (photos 4, 120)
+  walls[1].group.add(radiator(m, 3.24 - 0.06, -0.85, -Math.PI / 2, 0.75, 0.55));
+  // shallow pilaster in the east wall behind the sofa arm (mesh: x 3.13 for z 0.3–0.7; photo 150)
+  walls[1].group.add(boxSpan([3.11, 0, 0.3], [3.25, ceilingAt(0.7), 0.7], m.wall), boxSpan([3.104, 0, 0.29], [3.11, 0.06, 0.71], m.skirting));
+
+  return { walls, floor, ceiling, extras };
+}

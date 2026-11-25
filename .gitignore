@@ -15,3 +15,6 @@ data/scans/
 apps/house-capture/release/screenshots/
 
 HouseCapture.xcodeproj/
+
+# Personal living-room capture assets (photos, LiDAR scan)
+data/web-assets/living-room/
