@@ -96,7 +96,10 @@ export async function buildLivingRoom(): Promise<BuiltRoom> {
   await loadTextures();
   const m = livingMaterials();
   const shell = buildShell(m);
-  const { items, wallDecor } = buildFurniture(m);
+  // the owner's poster print lives with the personal assets (git-ignored, never deployed)
+  const poster = await new THREE.TextureLoader().loadAsync('/living-room/poster.jpg').catch(() => null);
+  if (poster) { poster.colorSpace = THREE.SRGBColorSpace; poster.anisotropy = 8; }
+  const { items, wallDecor } = buildFurniture(m, poster);
   for (const [i, obj] of wallDecor) shell.walls[i].group.add(obj);
 
   const group = new THREE.Group();

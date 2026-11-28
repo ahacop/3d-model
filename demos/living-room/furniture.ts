@@ -410,9 +410,33 @@ function framed(w: number, h: number, art: THREE.Texture, frameMat: THREE.Materi
   return g;
 }
 
-function wallDecor(m: Mats) {
+/**
+ * Framed vintage ad poster above the sofa, between the two east-wall pilasters (z 0.7…2.0, centred
+ * at z 1.35), bottom 26 cm above the headrests. Assumed 50 × 63.5 cm print (11 × 14 in proportions)
+ * in a 6 cm white mat and a slim black frame. The art is the owner's own copy of a copyrighted image:
+ * it is loaded from the git-ignored room assets and never committed or deployed; without it the
+ * frame shows a plain mat.
+ */
+function posterFrame(m: Mats, art: THREE.Texture | null) {
+  const g = group('poster-frame');
+  const PW = 0.5, PH = 0.635, MAT = 0.06, F = 0.025, D = 0.03;
+  const W = PW + 2 * (MAT + F), H = PH + 2 * (MAT + F);
+  g.add(box([W, F, D], [0, H / 2 - F / 2, D / 2], m.blackMetal), box([W, F, D], [0, -H / 2 + F / 2, D / 2], m.blackMetal));
+  g.add(box([F, H, D], [W / 2 - F / 2, 0, D / 2], m.blackMetal), box([F, H, D], [-W / 2 + F / 2, 0, D / 2], m.blackMetal));
+  const mat = mesh(new THREE.PlaneGeometry(W - 2 * F, H - 2 * F), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9 }));
+  mat.position.z = 0.012;
+  const print = mesh(new THREE.PlaneGeometry(PW, PH), art ? new THREE.MeshStandardMaterial({ map: art, roughness: 0.7 }) : new THREE.MeshStandardMaterial({ color: '#e6e1d6', roughness: 0.9 }));
+  print.position.z = 0.0125;
+  for (const p of [mat, print]) p.castShadow = false;
+  g.add(mat, print);
+  return g;
+}
+
+function wallDecor(m: Mats, poster: THREE.Texture | null) {
   const out: [number, THREE.Object3D][] = [];
   const [, east, south, west] = WALLS;
+  // vintage ad poster over the sofa, between the pilasters (east wall u = z + 1.45)
+  out.push([1, onWall(posterFrame(m, poster), east, 1.35 + 1.45, 1.2 + 0.4025, 0.002)]);
   // travel poster over the radiator, east wall (u = z + 1.45)
   out.push([1, onWall(framed(0.5, 0.7, mountainPoster(), m.blackMetal, m), east, -0.95 + 1.45, 1.42, 0.005)]);
   // dog print by the kitchen opening, west wall (u = 3.55 − z)
@@ -509,8 +533,8 @@ function kitchen(m: Mats) {
   return g;
 }
 
-export function buildFurniture(m: Mats) {
+export function buildFurniture(m: Mats, poster: THREE.Texture | null = null) {
   const items = group('furniture', sofa(m), rug(m), pouf(m), coffeeTable(m), sideTable(m), trayTable(m), mediaConsole(m), television(m), shelving(m), drumPendant(m), arcLamp(m), globeLamp(m), dining(m), kitchen(m));
-  return { items, wallDecor: wallDecor(m) };
+  return { items, wallDecor: wallDecor(m, poster) };
 }
 
