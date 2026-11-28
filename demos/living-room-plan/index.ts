@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, boxSpan, mesh, type V3 } from '../../packages/room-runtime/helpers';
+import { textured } from '../../packages/room-runtime/materials';
 import type { BuiltRoom, RoomModule } from '../../packages/room-runtime/types';
 import { buildLivingRoom } from '../living-room';
 import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
@@ -15,6 +16,7 @@ import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
  *   Lugano 77 wall cabinet                    77 × 38.5 × 35.5 cm   (380AE00)
  *   Lugano vertical wall cabinet            38.5 × 154 × 35.5 cm    (3802600)
  *   Como wall system 1120                   51.5 × 154 × 22 cm      (3401120, 0008 matt ash grey)
+ *   Lugano finish: natural (light) oak veneer; the Como stays matt ash grey
  *   LG OLED65C22LB                         144.1 × 82.6 × 4.5 cm, VESA 300 × 200
  * Not published, so modeled as a best guess: the Como's divider pattern, the Lugano door split
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
@@ -61,6 +63,9 @@ function materials() {
     // matt ash grey lacquer (BoConcept finish 0008): light warm grey, low sheen
     ash: new THREE.MeshStandardMaterial({ color: '#a9a59c', roughness: 0.72 }),
     ashShadow: new THREE.MeshStandardMaterial({ color: '#6f6b64', roughness: 0.8 }),
+    // Lugano in natural (light) oak veneer, matt lacquered: pale honey oak with visible grain
+    oak: textured({ color: '#e9e7e3', set: 'oak', repeat: 1.2, roughness: 0.62 }),
+    oakShadow: textured({ color: '#a39a8f', set: 'oak', repeat: 1.2, roughness: 0.7 }),
     tvFrame: new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.35, metalness: 0.7 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6, metalness: 0.2 }),
     tvGlass: new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
@@ -80,19 +85,24 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
   const T = 0.019, F = 0.019, reveal = 0.003;
   // carcass: top, bottom, sides, back (the fronts close the box)
   const d = LUGANO_D - F;
-  g.add(boxSpan([0, 0, 0], [w, T, d], m.ash), boxSpan([0, h - T, 0], [w, h, d], m.ash));
-  g.add(boxSpan([0, 0, 0], [T, h, d], m.ash), boxSpan([w - T, 0, 0], [w, h, d], m.ash));
-  g.add(boxSpan([T, T, 0], [w - T, h - T, 0.008], m.ashShadow));
+  g.add(boxSpan([0, 0, 0], [w, T, d], m.oak), boxSpan([0, h - T, 0], [w, h, d], m.oak));
+  g.add(boxSpan([0, 0, 0], [T, h, d], m.oak), boxSpan([w - T, 0, 0], [w, h, d], m.oak));
+  g.add(boxSpan([T, T, 0], [w - T, h - T, 0.008], m.oakShadow));
   // fronts with a hairline reveal between them
   let x = 0;
   for (const fw of fronts) {
-    const f = bevelSlab(fw - reveal, h - reveal, F, 0.004, m.ash);
+    const f = bevelSlab(fw - reveal, h - reveal, F, 0.004, m.oak);
+    // veneer grain runs along the long side: lengthwise on the flaps, upright on the tall door
+    if (!vertical) {
+      const uv = f.geometry.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setXY(i, uv.getY(i), u); }
+    }
     f.position.set(x + fw / 2, h / 2, d);
     g.add(f);
     x += fw;
   }
   // handle-less: the bevel is the grip; a faint shadow line where the flap meets the carcass
-  if (!vertical) g.add(box([w - 0.01, 0.002, 0.002], [w / 2, h - 0.004, LUGANO_D - 0.001], m.ashShadow));
+  if (!vertical) g.add(box([w - 0.01, 0.002, 0.002], [w / 2, h - 0.004, LUGANO_D - 0.001], m.oakShadow));
   return g;
 }
 
