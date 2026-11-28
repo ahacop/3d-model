@@ -19,21 +19,30 @@ import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
  * Not published, so modeled as a best guess: the Como's divider pattern, the Lugano door split
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
  *
- * Constraints on this wall (measured): usable length runs from the light switch (plate at
- * u 3.72–3.80, 98.5–121 cm up) to where the room door rests when open (z ≈ 2.72, hinge 20 cm
- * off the wall); outlet and phone jack at 22.5–32 cm up near the kitchen end; ceiling beam
- * 2.41 m over z −0.56…−0.13; ceiling about 2.49 m elsewhere at this end.
+ * Constraints on this wall (measured): the room door rests along the wall from the south corner
+ * to z ≈ 2.72 when open (hinge 20 cm off the wall); outlet and phone jack at 22.5–32 cm and the
+ * light switch at 98.5–121 cm, all 20–48 cm from the kitchen end (covered, with cut-outs);
+ * ceiling beam 2.41 m over z −0.56…−0.13; ceiling about 2.49 m beside it.
  */
 
+/**
+ * The run sits at the kitchen end of the wall, stopping 8 cm past the outlets and covering the outlets and the light switch (the
+ * backs get cut-outs), well clear of the open room door. The Lugano vertical then hangs under
+ * the 2.41 m ceiling beam, so the run is mounted low. Override in the URL to try alternatives:
+ * `?room=living-room-plan&bottom=0.25&gap=0.1&tv=1.4&pastOutlet=0.08` (metres; tv = TV centre as
+ * room z; pastOutlet = how far the run extends past the outlet toward the kitchen end).
+ */
+const query = typeof location === 'undefined' ? new URLSearchParams() : new URLSearchParams(location.search);
+const num = (key: string, fallback: number) => (query.has(key) && Number.isFinite(Number(query.get(key))) ? Number(query.get(key)) : fallback);
 const PLAN = {
-  /** kitchen-side end of the horizontal run (u); 15 cm clear of the light switch */
-  runEnd: 3.57,
-  /** bottom of the horizontal Luganos above the floor: clears the plugged outlets (top 32 cm) */
-  bottom: 0.4,
+  /** kitchen-side end of the run (u): 8 cm past the double outlet's right edge (20 cm from the wall end) */
+  runEnd: WALLS[3].length - 0.2 + num('pastOutlet', 0.08),
+  /** bottom of the horizontal Luganos: 20 cm hides the outlets (22.5–32 cm) behind the 77 */
+  bottom: num('bottom', 0.2),
   /** gap between the horizontal run and the Como / vertical hung above it */
-  gap: 0.08,
-  /** gap between the run's top and the TV's bottom edge */
-  tvGap: 0.08,
+  gap: num('gap', 0.08),
+  /** TV centre along the wall (room z): centred on the open stretch of the 192 beside the Como */
+  tvZ: num('tv', NaN),
 };
 const LUGANO_H = 0.385, LUGANO_D = 0.355, TALL_H = 1.54;
 
@@ -55,7 +64,6 @@ function materials() {
     tvFrame: new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.35, metalness: 0.7 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6, metalness: 0.2 }),
     tvGlass: new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
-    bracket: new THREE.MeshStandardMaterial({ color: '#1b1b1b', roughness: 0.5, metalness: 0.6 }),
     bookA: new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 0.8 }),
     bookB: new THREE.MeshStandardMaterial({ color: '#2d3a4a', roughness: 0.8 }),
     bookC: new THREE.MeshStandardMaterial({ color: '#9b4b3a', roughness: 0.8 }),
@@ -126,50 +134,57 @@ function como(m: PlanMats) {
   return g;
 }
 
-/** LG OLED65C22LB on a flat wall bracket: thin panel, thicker rear housing over the lower part */
+/**
+ * LG OLED65C22LB on its own pedestal stand, standing on the Lugano: panel 144.1 × 82.6 cm,
+ * 88 cm tall with the stand (so the panel's bottom edge is 5.4 cm up), stand base 47 × 23 cm.
+ * Built with its origin at the stand's centre on the surface, screen facing +z.
+ */
 function lgC2(m: PlanMats) {
   const g = new THREE.Group();
   g.name = 'lg-oled65c2';
-  const W = 1.441, H = 0.826, PANEL = 0.006, DEPTH = 0.0451, BRACKET = 0.03;
+  const W = 1.441, H = 0.826, PANEL = 0.006, DEPTH = 0.0451, LIFT = 0.054;
+  const back = -DEPTH / 2; // panel centred over the stand
   // rear housing (electronics), lower ~60% of the back, inset from the sides
-  g.add(boxSpan([0.12, 0.05, BRACKET], [W - 0.12, H * 0.62, BRACKET + DEPTH - PANEL], m.tvBack));
-  g.add(boxSpan([0, 0, BRACKET + DEPTH - PANEL], [W, H, BRACKET + DEPTH], m.tvFrame));
+  g.add(boxSpan([-W / 2 + 0.12, LIFT + 0.05, back], [W / 2 - 0.12, LIFT + H * 0.62, back + DEPTH - PANEL], m.tvBack));
+  g.add(boxSpan([-W / 2, LIFT, back + DEPTH - PANEL], [W / 2, LIFT + H, back + DEPTH], m.tvFrame));
   // glass: borders about 6 mm at the sides and top, slightly more at the bottom
   const glass = mesh(new THREE.PlaneGeometry(W - 0.012, H - 0.016), m.tvGlass);
-  glass.position.set(W / 2, H / 2 + 0.002, BRACKET + DEPTH + 0.0005);
+  glass.position.set(0, LIFT + H / 2 + 0.002, back + DEPTH + 0.0005);
   glass.castShadow = false;
   g.add(glass);
-  // wall plate and arms of a flat VESA 300 × 200 bracket (hidden behind the set)
-  g.add(boxSpan([W / 2 - 0.2, H * 0.25, 0], [W / 2 + 0.2, H * 0.55, 0.008], m.bracket));
-  for (const dx of [-0.15, 0.15]) g.add(boxSpan([W / 2 + dx - 0.015, H * 0.2, 0], [W / 2 + dx + 0.015, H * 0.6, BRACKET], m.bracket));
+  // pedestal: low rounded base plate and a short neck into the rear housing
+  const base = mesh(new THREE.BoxGeometry(0.47, 0.012, 0.23), m.tvFrame);
+  base.position.set(0, 0.006, 0);
+  g.add(base, boxSpan([-0.09, 0.012, back + 0.004], [0.09, LIFT + 0.12, back + 0.03], m.tvBack));
   return g;
 }
 
-/** Fit check against the ceiling, the beam, the switch and the door */
-function fitReport() {
+/** Fit check against the ceiling, the beam, the door and the outlets/switch */
+function fitReport(tvTop: number) {
   const west = WALLS[3];
   const zAt = (u: number) => west.origin.z + west.u.z * u;
   const tallLeft = PLAN.runEnd - 0.385 - 0.515, tallTop = PLAN.bottom + LUGANO_H + PLAN.gap + TALL_H;
-  const zs = [zAt(PLAN.runEnd), zAt(tallLeft)];
-  const underBeam = zs.some((z) => z < BEAM.z1 && z > BEAM.z0);
-  const ceiling = Math.min(...zs.map((z) => ceilingAt(z)), underBeam ? BEAM.bottom : Infinity);
+  const [za, zb] = [zAt(PLAN.runEnd), zAt(tallLeft)];
+  const underBeam = za < BEAM.z1 && zb > BEAM.z0;
+  const ceiling = Math.min(ceilingAt(za), ceilingAt(zb), underBeam ? BEAM.bottom : Infinity);
   const runStartZ = zAt(PLAN.runEnd - 1.92 - 0.77);
   const doorRest = 3.55 - (DOOR.x1 - DOOR.x0); // the open door lies along the wall from the corner
-  return {
-    tallTop, ceiling, clearance: ceiling - tallTop, underBeam,
-    switchGap: 3.72 - PLAN.runEnd,
-    doorGap: doorRest - runStartZ,
-  };
+  // outlets 22.5–32 cm up and the switch plate 98.5–121 cm up, both at u 3.52–3.80
+  const outletsHidden = PLAN.runEnd >= 3.8 && PLAN.bottom <= 0.225 && PLAN.bottom + LUGANO_H >= 0.32;
+  const tallBottom = PLAN.bottom + LUGANO_H + PLAN.gap;
+  const switchHidden = PLAN.runEnd >= 3.8 && tallLeft <= 3.72 && tallBottom <= 0.985 && tallBottom + TALL_H >= 1.21;
+  return { tallTop, ceiling, clearance: ceiling - tallTop, underBeam, doorGap: doorRest - runStartZ, outletsHidden, switchHidden, tvTop };
 }
 
 async function buildPlan(): Promise<BuiltRoom> {
   const room = await buildLivingRoom();
-  // today's TV wall goes: media console, pedestal TV, oak shelving with its props, and the
-  // tray table that would sit under the new run
+  // today's TV wall goes: media console, pedestal TV, oak shelving with its props, the tray
+  // table that would sit under the new run, and the dog print the tall pieces now cover
   for (const name of ['media-console', 'television', 'wall-shelving', 'tray-table']) {
     const obj = room.group.getObjectByName(name);
     obj?.parent?.remove(obj);
   }
+  room.walls[3].group.children.filter((o) => o.name === 'frame').forEach((o) => room.walls[3].group.remove(o));
   room.lights.children.filter((l) => l instanceof THREE.PointLight && l.color.getHexString() === '8fb4ff').forEach((l) => room.lights.remove(l));
 
   const m = materials();
@@ -185,16 +200,25 @@ async function buildPlan(): Promise<BuiltRoom> {
   vert.position.set(PLAN.runEnd - 0.385, tallY, 0);
   const shelf = como(m);
   shelf.position.set(PLAN.runEnd - 0.385 - 0.515, tallY, 0);
+  // TV stands on the 192, centred on the stretch between the Como and the run's far end
+  const comoEdge = PLAN.runEnd - 0.385 - 0.515;
+  const tvU = Number.isFinite(PLAN.tvZ) ? 3.55 - PLAN.tvZ : (u192 + comoEdge) / 2;
   const tv = lgC2(m);
-  tv.position.set(u192 + 0.96 - 1.441 / 2, PLAN.bottom + LUGANO_H + PLAN.tvGap, 0);
+  tv.position.set(tvU, PLAN.bottom + LUGANO_H, 0.17);
   plan.add(l192, l77, vert, shelf, tv);
   plan.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   const west = room.walls[3];
   west.group.add(onWall(plan, west.def, 0, 0, 0.001));
 
-  const fit = fitReport();
+  const fit = fitReport(PLAN.bottom + LUGANO_H + 0.88);
   const cm = (v: number) => `${(v * 100).toFixed(1)} cm`;
-  const note = `TV-wall plan. Como and Lugano vertical top at ${cm(fit.tallTop)}; ceiling there ${cm(fit.ceiling)}${fit.underBeam ? ' (under the beam)' : ''}: ${fit.clearance > 0 ? `${cm(fit.clearance)} to spare` : `${cm(-fit.clearance)} TOO TALL`}. Run ends ${cm(fit.switchGap)} short of the light switch and ${cm(fit.doorGap)} short of the open door.`;
+  const note = [
+    `TV-wall plan (run bottom ${cm(PLAN.bottom)}, gap ${cm(PLAN.gap)}).`,
+    `Como and Lugano vertical top at ${cm(fit.tallTop)}; ceiling there ${cm(fit.ceiling)}${fit.underBeam ? ' (under the beam)' : ''}: ${fit.clearance > 0 ? `${cm(fit.clearance)} to spare` : `${cm(-fit.clearance)} TOO TALL`}.`,
+    `Run ends ${cm(fit.doorGap)} short of the open door.`,
+    `Outlets ${fit.outletsHidden ? 'behind the Lugano 77' : 'not fully covered'}; light switch ${fit.switchHidden ? 'behind the Lugano vertical / Como' : 'not fully covered'} (cut-outs in the backs).`,
+    `TV top with stand ${cm(fit.tvTop)}.`,
+  ].join(' ');
   console.info(note);
 
   const z = (u: number) => 3.55 - u;
@@ -205,7 +229,7 @@ async function buildPlan(): Promise<BuiltRoom> {
       ...room.layout.objects.filter((o) => !(o.category === 'storage' && o.center[0] < -0.2 && o.center[2] > 0) && o.category !== 'television'),
       { category: 'storage', center: [-1.06 + LUGANO_D / 2, PLAN.bottom + LUGANO_H / 2, z(u192 + 1.345)] as V3, size: [2.69, LUGANO_H, LUGANO_D] as V3, rotY: Math.PI / 2 },
       { category: 'storage', center: [-1.06 + LUGANO_D / 2, tallY + TALL_H / 2, z(PLAN.runEnd - 0.45)] as V3, size: [0.9, TALL_H, LUGANO_D] as V3, rotY: Math.PI / 2 },
-      { category: 'television', center: [-1.0, tv.position.y + 0.413, z(u192 + 0.96)] as V3, size: [1.441, 0.826, 0.045] as V3, rotY: Math.PI / 2 },
+      { category: 'television', center: [-1.06 + 0.17, tv.position.y + 0.054 + 0.413, z(tvU)] as V3, size: [1.441, 0.826, 0.045] as V3, rotY: Math.PI / 2 },
     ],
   } : undefined;
 
