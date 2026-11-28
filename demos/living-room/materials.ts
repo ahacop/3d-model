@@ -85,6 +85,9 @@ function create() {
     driedGrass: std('#b59a6a', 0.95, { flatShading: true }),
     candle: base.candle,
     remoteBlack: std('#141414', 0.5),
+    switchPlastic: std('#f4f3ef', 0.3),
+    socketRecess: std('#e2e0da', 0.45),
+    cable: std('#f1efe9', 0.4),
     storageBox: std('#e8e4dc', 0.6),
   };
 }

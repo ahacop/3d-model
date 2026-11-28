@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { box, boxSpan, boxUV, mesh } from '../../packages/room-runtime/helpers';
+import { box, boxSpan, boxUV, cushion, cylinder, mesh, tube, type V3 } from '../../packages/room-runtime/helpers';
 import { buildWall, type WallDef } from '../../packages/room-runtime/walls';
 import type { Mats } from './materials';
 
@@ -176,6 +176,52 @@ export function radiator(m: Mats, x: number, z: number, rotY: number, width: num
 }
 
 /** Six-panel hallway door, open flat against the west wall (photos 14, 24, 195) */
+/**
+ * Switch and outlets at the kitchen end of the TV wall (west wall, wall end at u = 4.00),
+ * from the owner's tape measurements and photo 105:
+ * - triple rocker switch plate 8 × 22.5 cm, right edge 20 cm from the wall end, bottom 98.5 cm up;
+ * - double Schuko outlet 9.5 cm tall, right edge 20 cm from the wall end, bottom 22.5 cm up;
+ * - phone (TAE) jack to its left, the pair spanning 28 cm. A plug in the left socket and in the
+ *   phone jack, white cords dropping to the floor and running toward the shelving.
+ * Built in the wall's frame: x = u along the wall, y up, z out of the wall.
+ */
+function wallDevices(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'switch-and-outlets';
+  const END = WALLS[3].length;
+  const plate = (w: number, h: number, u: number, v: number) => g.add(cushion([w, h, 0.011], [u, v, 0.0055], 0.003, m.switchPlastic));
+  const faceUp = (o: THREE.Mesh) => { o.rotation.x = Math.PI / 2; return o; };
+  // triple rocker switch: three square rockers in one frame, indicator on the bottom one
+  const sw: V3 = [END - 0.2 - 0.04, 0.985 + 0.1125, 0];
+  plate(0.08, 0.225, sw[0], sw[1]);
+  for (const dv of [0.071, 0, -0.071]) g.add(cushion([0.062, 0.064, 0.008], [sw[0], sw[1] + dv, 0.013], 0.002, m.switchPlastic));
+  g.add(box([0.006, 0.004, 0.002], [sw[0] + 0.012, sw[1] - 0.071 - 0.02, 0.0175], m.ceramicGrey));
+  // double outlet: two round recessed Schuko sockets
+  const OV = 0.225 + 0.0475, ou0 = END - 0.2 - 0.16;
+  plate(0.16, 0.095, ou0 + 0.08, OV);
+  const sockets = [ou0 + 0.04, ou0 + 0.12];
+  for (const u of sockets) {
+    g.add(faceUp(cylinder(0.026, 0.004, [u, OV, 0.012], m.switchPlastic, 32)));
+    g.add(faceUp(cylinder(0.019, 0.002, [u, OV, 0.0145], m.socketRecess, 32)));
+    for (const s of [-1, 1]) g.add(faceUp(cylinder(0.0025, 0.001, [u + s * 0.0095, OV, 0.0158], m.remoteBlack, 10)));
+  }
+  // plug in the left socket
+  const pu = sockets[0];
+  g.add(faceUp(cylinder(0.018, 0.026, [pu, OV, 0.028], m.switchPlastic, 28, 0.02)));
+  g.add(faceUp(cylinder(0.009, 0.022, [pu, OV, 0.052], m.switchPlastic, 16)));
+  // phone jack with a plug
+  const ju = ou0 - 0.04 - 0.04, JV = 0.225 + 0.045;
+  plate(0.08, 0.09, ju, JV);
+  g.add(box([0.05, 0.055, 0.004], [ju, JV, 0.012], m.socketRecess));
+  g.add(box([0.016, 0.03, 0.026], [ju, JV - 0.004, 0.026], m.switchPlastic));
+  // cords: the power cord drops straight down then turns along the floor toward the shelving;
+  // the phone cord drops a little to the left and follows it
+  g.add(tube([[pu, OV - 0.02, 0.06], [pu, OV - 0.08, 0.058], [pu - 0.005, 0.1, 0.045], [pu - 0.02, 0.012, 0.05], [pu - 0.2, 0.004, 0.09], [pu - 0.6, 0.004, 0.12], [pu - 1.0, 0.004, 0.11]], 0.0028, m.cable, 64));
+  g.add(tube([[ju, JV - 0.02, 0.04], [ju - 0.01, 0.15, 0.04], [ju - 0.03, 0.06, 0.04], [ju - 0.07, 0.006, 0.07], [ju - 0.3, 0.003, 0.11], [ju - 0.75, 0.003, 0.14]], 0.002, m.cable, 64));
+  g.traverse((o) => { (o as THREE.Mesh).castShadow = false; });
+  return onWall(g, WALLS[3], 0, 0, 0);
+}
+
 function doorLeaf(m: Mats) {
   const g = new THREE.Group();
   g.name = 'door';
@@ -290,7 +336,7 @@ export function buildShell(m: Mats) {
   walls[0].group.add(terrace(m));
   walls[2].group.add(hallway(m));
   // door leaf belongs to the west wall so the cutaway hides it with that wall
-  walls[3].group.add(doorLeaf(m));
+  walls[3].group.add(doorLeaf(m), wallDevices(m));
   // living-room radiator under the travel poster, east wall north end (photos 4, 120)
   walls[1].group.add(radiator(m, 3.24 - 0.06, -0.85, -Math.PI / 2, 0.75, 0.55));
   // shallow pilaster in the east wall behind the sofa arm (mesh: x 3.13 for z 0.3–0.7; photo 150)
