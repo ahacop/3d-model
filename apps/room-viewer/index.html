@@ -56,6 +56,15 @@
             <p class="help">Save this link to return to the same position and angle.</p>
           </div>
         </section>
+        <section class="control-section" id="measure-section" aria-label="Measure">
+          <h2>Measure <span class="section-note">Key M</span></h2>
+          <div class="measure-controls">
+            <button id="measure-toggle" type="button" aria-pressed="false" title="Measure between two points (M)">Measure distance</button>
+            <button id="measure-clear" type="button" title="Clear the measurement (Esc)">Clear</button>
+          </div>
+          <output id="measure-readout" aria-live="polite"></output>
+          <p class="help">Click two points on any surface; dragging still orbits. Works on Rebuilt, Scan and Overlay.</p>
+        </section>
         <section class="control-section quality-section">
           <label class="quality-control" for="quality">Render quality</label>
           <select id="quality" aria-label="Rendering quality"><option value="auto">Auto</option><option value="detail">Full detail</option><option value="fast">Fast</option></select>

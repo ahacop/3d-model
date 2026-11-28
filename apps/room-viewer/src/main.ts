@@ -1,6 +1,7 @@
 import { appURL } from './asset-base';
 import { collectInventory, showKnolling, stopKnolling } from './knolling';
 import { showLayout } from './layout';
+import { createMeasureTool } from './measure';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { PointerLockControls } from 'three/addons/controls/PointerLockControls.js';
@@ -142,6 +143,7 @@ async function loadRoom(id: string, updated?: RoomModule) {
   if (mod.id === roomId && !updated) return;
   if (updated) { saveLiveView(); built.delete(mod.id); }
   if (mode === 'walk') setMode('orbit');
+  if (mod.id !== roomId) measure.clear();
   roomId = mod.id;
   const request = ++roomRequest;
   if (!room) loaderEl.classList.remove('done');
@@ -358,6 +360,8 @@ function setMode(next: Mode) {
 
   if (mode !== 'layout' && mode !== 'knolling') void prepareRendering();
   navigation.hidden = mode !== 'orbit';
+  measureSection.hidden = mode !== 'orbit';
+  if (mode !== 'orbit' && measure.active) setMeasuring(false);
   activate('mode', mode);
   invalidate();
   hud.querySelectorAll<HTMLElement>('.help').forEach((el) => {
@@ -410,6 +414,8 @@ window.addEventListener('keydown', (e) => {
     requestFrame();
   }
   if (mode !== 'orbit') return;
+  if (e.code === 'KeyM') { e.preventDefault(); setMeasuring(!measure.active); }
+  if (e.code === 'Escape' && measure.active) measure.clear();
   const views: Record<string, View> = { Home: 'home', Digit1: 'home', Digit2: 'top', Digit3: 'front', Digit4: 'side' };
   if (views[e.code]) { e.preventDefault(); preset(views[e.code]); }
   if (e.code === 'Equal' || e.code === 'Minus') { e.preventDefault(); zoom(e.code === 'Equal' ? 0.8 : 1.25); }
@@ -489,8 +495,28 @@ navigation.querySelector<HTMLButtonElement>('[data-zoom=out]')!.addEventListener
 orbit.addEventListener('start', () => { transition = undefined; lastMotion = performance.now(); requestFrame(); });
 canvas.addEventListener('pointerdown', () => canvas.focus({ preventScroll: true }));
 const raycaster = new THREE.Raycaster();
+
+// --- Tape measure ------------------------------------------------------------
+const measureSection = document.querySelector<HTMLElement>('#measure-section')!;
+const measureToggle = document.querySelector<HTMLButtonElement>('#measure-toggle')!;
+const measure = createMeasureTool({
+  scene, camera, canvas, host: viewport,
+  readout: document.querySelector<HTMLElement>('#measure-readout')!,
+  roots: () => [room?.group, reference],
+  allowed: () => mode === 'orbit',
+  invalidate,
+});
+function setMeasuring(on: boolean) {
+  measure.setActive(on);
+  measureToggle.classList.toggle('active', on);
+  measureToggle.setAttribute('aria-pressed', String(on));
+  measureToggle.textContent = on ? 'Measuring…' : 'Measure distance';
+}
+measureToggle.addEventListener('click', () => setMeasuring(!measure.active));
+document.querySelector('#measure-clear')!.addEventListener('click', () => measure.clear());
+
 canvas.addEventListener('dblclick', event => {
-  if (!room || mode !== 'orbit') return;
+  if (!room || mode !== 'orbit' || measure.active) return;
   const rect = canvas.getBoundingClientRect();
   raycaster.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), camera);
   const meshes: THREE.Object3D[] = [];
@@ -621,6 +647,7 @@ function renderFrame(time: number) {
   if (dirty || moved) {
     updateCutaway();
     updateCameraDepth(camera, roomBounds, mode === 'orbit' && (source === 'model' || source === 'wireframe'));
+    measure.update();
     if (source === 'wireframe') renderWireframe();
     else pipeline.render();
     renderedFrames++;

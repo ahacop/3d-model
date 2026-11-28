@@ -92,6 +92,14 @@ body.layout-mode .quality-section, body.knolling-mode .quality-section { display
 }
 @media (prefers-reduced-motion: reduce) { #loader, #loader .fill { transition: none; } }
 
+.measure-controls { display: grid; grid-template-columns: 1fr auto; gap: 6px; }
+.measure-controls button { border-color: #ffffff12; color: #b7c2ba; padding: 0 10px; }
+#measure-toggle.active { background: #ffd1661f; border-color: #ffd16666; color: #ffe3a3; }
+#measure-readout { display: block; white-space: pre-line; font: 11px/1.7 monospace; color: #e2e9e3; margin-top: 8px; }
+#measure-readout:empty { display: none; }
+#scene.measuring { cursor: crosshair; }
+.measure-label { position: absolute; transform: translate(-50%, -140%); padding: 3px 8px; border-radius: 5px; background: #1b1f1ce6; border: 1px solid #ffd16680; color: #ffe3a3; font: 600 12px/1.4 ui-monospace, monospace; pointer-events: none; white-space: nowrap; }
+
 .camera-location { margin-top: 16px; }
 .camera-location h3, .camera-location label { display: block; font-size: 11px; color: #b7c2ba; margin: 8px 0; }
 #camera-coordinates { display: block; white-space: pre-line; font: 11px/1.7 monospace; color: #e2e9e3; }
