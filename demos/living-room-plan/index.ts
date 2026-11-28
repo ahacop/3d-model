@@ -16,7 +16,7 @@ import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
  *   Lugano 77 wall cabinet                    77 × 38.5 × 35.5 cm   (380AE00)
  *   Lugano vertical wall cabinet            38.5 × 154 × 35.5 cm    (3802600)
  *   Como wall system 1120                   51.5 × 154 × 22 cm      (3401120, 0008 matt ash grey)
- *   Lugano finish: natural (light) oak veneer; the Como stays matt ash grey
+ *   Lugano finish: natural (light) oak veneer, or dark oak (0702) in the dark-oak room; Como matt ash grey
  *   LG OLED65C22LB                         144.1 × 82.6 × 4.5 cm, VESA 300 × 200
  * Not published, so modeled as a best guess: the Como's divider pattern, the Lugano door split
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
@@ -59,11 +59,11 @@ function bevelSlab(w: number, h: number, t: number, bevel: number, mat: THREE.Ma
 }
 
 /**
- * Natural oak veneer, paler and less saturated than the honey oak floor: the shared oak grain
- * image re-graded (a colour tint can only darken a texture, so the floor's map can't simply be
- * tinted lighter). Called after the base room has preloaded its textures.
+ * Oak veneer from the shared oak grain image, re-graded with a canvas filter so the finish can be
+ * lighter or darker than the floor (a colour tint can only darken a texture). Called after the
+ * base room has preloaded its textures.
  */
-function paleOak(tint: THREE.ColorRepresentation, roughness: number) {
+function gradedOak(filter: string, tint: THREE.ColorRepresentation, roughness: number) {
   const mat = textured({ color: tint, set: 'oak', repeat: 1.2, roughness });
   const src = mat.map!;
   const img = src.image as HTMLImageElement | ImageBitmap;
@@ -71,7 +71,7 @@ function paleOak(tint: THREE.ColorRepresentation, roughness: number) {
   canvas.width = img.width;
   canvas.height = img.height;
   const ctx = canvas.getContext('2d')!;
-  ctx.filter = 'brightness(1.36) saturate(0.62) contrast(0.85)';
+  ctx.filter = filter;
   ctx.drawImage(img as CanvasImageSource, 0, 0);
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
@@ -82,14 +82,22 @@ function paleOak(tint: THREE.ColorRepresentation, roughness: number) {
   return mat;
 }
 
-function materials() {
+/** Lugano veneer finishes. Natural oak: pale beige, lighter than the floor. Dark oak (0702): deep brown with visible grain. */
+const FINISHES = {
+  natural: { veneer: 'brightness(1.36) saturate(0.62) contrast(0.85)', tint: '#fff8ea', shadow: '#9c958c', roughness: 0.62 },
+  dark: { veneer: 'brightness(0.5) saturate(0.75) contrast(1.15)', tint: '#e6ddd6', shadow: '#7d746c', roughness: 0.55 },
+};
+type Finish = keyof typeof FINISHES;
+
+function materials(finish: Finish) {
+  const f = FINISHES[finish];
   return {
     // matt ash grey lacquer (BoConcept finish 0008): light warm grey, low sheen
     ash: new THREE.MeshStandardMaterial({ color: '#a9a59c', roughness: 0.72 }),
     ashShadow: new THREE.MeshStandardMaterial({ color: '#6f6b64', roughness: 0.8 }),
-    // Lugano in natural (light) oak veneer, matt lacquered: pale beige oak, lighter than the floor
-    oak: paleOak('#fff8ea', 0.62),
-    oakShadow: paleOak('#9c958c', 0.7),
+    // Lugano oak veneer, matt lacquered (finish chosen per plan room)
+    oak: gradedOak(f.veneer, f.tint, f.roughness),
+    oakShadow: gradedOak(f.veneer, f.shadow, f.roughness + 0.08),
     tvFrame: new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.35, metalness: 0.7 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6, metalness: 0.2 }),
     tvGlass: new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
@@ -210,7 +218,7 @@ function fitReport(tvTop: number) {
   return { tallTop, ceiling, clearance: ceiling - tallTop, underBeam, doorGap: doorRest - runStartZ, outletsHidden, switchHidden, tvTop };
 }
 
-async function buildPlan(): Promise<BuiltRoom> {
+async function buildPlan(finish: Finish): Promise<BuiltRoom> {
   const room = await buildLivingRoom();
   // today's TV wall goes: media console, pedestal TV, oak shelving with its props, the tray
   // table that would sit under the new run, and the dog print the tall pieces now cover
@@ -221,7 +229,7 @@ async function buildPlan(): Promise<BuiltRoom> {
   room.walls[3].group.children.filter((o) => o.name === 'frame').forEach((o) => room.walls[3].group.remove(o));
   room.lights.children.filter((l) => l instanceof THREE.PointLight && l.color.getHexString() === '8fb4ff').forEach((l) => room.lights.remove(l));
 
-  const m = materials();
+  const m = materials(finish);
   const plan = new THREE.Group();
   plan.name = 'tv-wall-plan';
   const u77 = PLAN.runEnd - 0.77, u192 = u77 - 1.92;
@@ -279,4 +287,5 @@ async function buildPlan(): Promise<BuiltRoom> {
   };
 }
 
-export const livingRoomPlan: RoomModule = { id: 'living-room-plan', label: 'Living room · TV wall plan', build: buildPlan };
+export const livingRoomPlan: RoomModule = { id: 'living-room-plan', label: 'Living room · TV wall plan', build: () => buildPlan('natural') };
+export const livingRoomPlanDark: RoomModule = { id: 'living-room-plan-dark', label: 'Living room · TV wall plan · dark oak', build: () => buildPlan('dark') };
