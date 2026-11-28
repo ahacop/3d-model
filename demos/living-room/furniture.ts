@@ -421,8 +421,9 @@ function posterFrame(m: Mats, art: THREE.Texture | null) {
   const g = group('poster-frame');
   const PW = 0.5, PH = 0.635, MAT = 0.06, F = 0.025, D = 0.03;
   const W = PW + 2 * (MAT + F), H = PH + 2 * (MAT + F);
-  g.add(box([W, F, D], [0, H / 2 - F / 2, D / 2], m.blackMetal), box([W, F, D], [0, -H / 2 + F / 2, D / 2], m.blackMetal));
-  g.add(box([F, H, D], [W / 2 - F / 2, 0, D / 2], m.blackMetal), box([F, H, D], [-W / 2 + F / 2, 0, D / 2], m.blackMetal));
+  const frameMat = new THREE.MeshStandardMaterial({ color: '#141414', roughness: 0.55 }); // matte black, not metal
+  g.add(box([W, F, D], [0, H / 2 - F / 2, D / 2], frameMat), box([W, F, D], [0, -H / 2 + F / 2, D / 2], frameMat));
+  g.add(box([F, H, D], [W / 2 - F / 2, 0, D / 2], frameMat), box([F, H, D], [-W / 2 + F / 2, 0, D / 2], frameMat));
   const mat = mesh(new THREE.PlaneGeometry(W - 2 * F, H - 2 * F), new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 0.9 }));
   mat.position.z = 0.012;
   const print = mesh(new THREE.PlaneGeometry(PW, PH), art ? new THREE.MeshStandardMaterial({ map: art, roughness: 0.7 }) : new THREE.MeshStandardMaterial({ color: '#e6e1d6', roughness: 0.9 }));
