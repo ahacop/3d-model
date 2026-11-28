@@ -58,14 +58,38 @@ function bevelSlab(w: number, h: number, t: number, bevel: number, mat: THREE.Ma
   return mesh(g, mat);
 }
 
+/**
+ * Natural oak veneer, paler and less saturated than the honey oak floor: the shared oak grain
+ * image re-graded (a colour tint can only darken a texture, so the floor's map can't simply be
+ * tinted lighter). Called after the base room has preloaded its textures.
+ */
+function paleOak(tint: THREE.ColorRepresentation, roughness: number) {
+  const mat = textured({ color: tint, set: 'oak', repeat: 1.2, roughness });
+  const src = mat.map!;
+  const img = src.image as HTMLImageElement | ImageBitmap;
+  const canvas = document.createElement('canvas');
+  canvas.width = img.width;
+  canvas.height = img.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.filter = 'brightness(1.36) saturate(0.62) contrast(0.85)';
+  ctx.drawImage(img as CanvasImageSource, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = map.wrapT = THREE.RepeatWrapping;
+  map.repeat.copy(src.repeat);
+  map.anisotropy = src.anisotropy;
+  mat.map = map;
+  return mat;
+}
+
 function materials() {
   return {
     // matt ash grey lacquer (BoConcept finish 0008): light warm grey, low sheen
     ash: new THREE.MeshStandardMaterial({ color: '#a9a59c', roughness: 0.72 }),
     ashShadow: new THREE.MeshStandardMaterial({ color: '#6f6b64', roughness: 0.8 }),
-    // Lugano in natural (light) oak veneer, matt lacquered: pale honey oak with visible grain
-    oak: textured({ color: '#e9e7e3', set: 'oak', repeat: 1.2, roughness: 0.62 }),
-    oakShadow: textured({ color: '#a39a8f', set: 'oak', repeat: 1.2, roughness: 0.7 }),
+    // Lugano in natural (light) oak veneer, matt lacquered: pale beige oak, lighter than the floor
+    oak: paleOak('#fff8ea', 0.62),
+    oakShadow: paleOak('#9c958c', 0.7),
     tvFrame: new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.35, metalness: 0.7 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6, metalness: 0.2 }),
     tvGlass: new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
