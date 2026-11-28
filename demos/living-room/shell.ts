@@ -12,6 +12,8 @@ import type { Mats } from './materials';
 /** The ceiling rises toward the south: 2.30 m at the dining window, 2.69 m at the south wall. */
 export const ceilingAt = (z: number) => 2.49 + 0.055 * z;
 export const CEILING_MAX = ceilingAt(3.55);
+/** Ceiling beam over the kitchen end of the TV wall (z −0.56…−0.13), underside 2.41 m */
+export const BEAM = { z0: -0.56, z1: -0.13, bottom: 2.41 };
 
 /** Interior floor outline (x, z), counter-clockwise seen from above */
 export const POLYGON: [number, number][] = [
@@ -325,6 +327,11 @@ export function buildShell(m: Mats) {
   const soffit = new THREE.Group();
   soffit.add(boxSpan([-1.06, 2.2, -1.62], [3.24, ceilingAt(-1.3) + 0.02, -1.3], m.ceiling));
   ceiling.add(soffit, backdrop(m));
+  // ceiling beam across the room at the kitchen end of the TV wall: underside 2.41 m (owner's tape;
+  // mesh 2.40), against 2.50 m beside it. Mesh: z −0.56…−0.13, from the TV-wall line to the east wall.
+  const beam = boxSpan([-1.18, BEAM.bottom, BEAM.z0], [3.24, ceilingAt(BEAM.z1) + 0.02, BEAM.z1], m.ceiling);
+  beam.name = 'ceiling-beam';
+  ceiling.add(beam);
 
   const extras = new THREE.Group();
   extras.name = 'architecture';
