@@ -6,12 +6,23 @@ root = Path(__file__).resolve().parent.parent
 files = subprocess.check_output(['git', 'ls-files'], cwd=root, text=True).splitlines()
 errors = []
 manifest = json.loads((root / 'docs/public-assets.json').read_text())
+# This fork publishes its own rebuilt living room (procedural geometry plus measured room data).
+# Its raw capture stays private: photos and the LiDAR scan live in ignored folders, and any
+# web asset for it is refused here.
+PUBLISHED_DEMOS = ['office-v2', 'office-latest', 'office-v4', 'living-room', 'living-room-plan']
 for name in files:
     path = root / name
-    if path.is_symlink(): errors.append(f'Symlink is not distributable: {name}')
-    if any(part in name.split('/') for part in ['kaitlin-office', 'playroom', 'gym', 'living-room', 'house-layout', 'captures-in', 'recordings', 'xcuserdata']):
+    if path.is_symlink():
+        # a link to another tracked path inside the repository (e.g. a skill exposed to a tool) is fine
+        target = (path.parent / path.readlink()).resolve()
+        if not str(target).startswith(str(root) + '/') or not target.exists():
+            errors.append(f'Symlink is not distributable: {name}')
+        continue
+    if any(part in name.split('/') for part in ['kaitlin-office', 'playroom', 'gym', 'house-layout', 'captures-in', 'recordings', 'xcuserdata']):
         errors.append(f'Private or generated path: {name}')
-    if name.startswith('demos/') and name != 'demos/index.ts' and name.split('/')[1] not in ['office-v2', 'office-latest', 'office-v4']:
+    if name.startswith('data/web-assets/living-room') or name.startswith('data/captures'):
+        errors.append(f'Personal capture asset: {name}')
+    if name.startswith('demos/') and name != 'demos/index.ts' and name.split('/')[1] not in PUBLISHED_DEMOS:
         errors.append(f'Unreviewed demo: {name}')
     if name.startswith('data/'):
         digest = hashlib.sha256(path.read_bytes()).hexdigest()

@@ -1,7 +1,7 @@
 name: Deploy viewer
 on:
   push:
-    branches: [main]
+    branches: [main, tv-wall-plan]
   workflow_dispatch:
 permissions:
   contents: read
@@ -27,6 +27,8 @@ jobs:
       - run: npm run build
         env:
           VIEWER_BASE: /3d-model-anything/
+          # personal captures (photos, LiDAR scan) are never deployed: disable Scan/Overlay
+          VITE_SCAN: 'off'
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

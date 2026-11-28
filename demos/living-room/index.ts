@@ -141,7 +141,8 @@ export async function buildLivingRoom(): Promise<BuiltRoom> {
       });
       return gltf.scene;
     },
-    referenceAvailable: true,
+    // the photo-coloured scan is a personal capture: kept out of git and public builds (VITE_SCAN=off)
+    referenceAvailable: import.meta.env.VITE_SCAN !== 'off',
     referenceKind: 'scan',
     photos: scan.photos.map((p, i) => ({ url: `/living-room/photos/${pad(i)}.jpg`, position: p.position, forward: p.forward, up: p.up, fovY: p.fovY, aspect: p.aspect })),
   };
