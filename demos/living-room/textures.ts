@@ -13,6 +13,34 @@ function canvas(w: number, h: number, draw: (c: CanvasRenderingContext2D) => voi
   return t;
 }
 
+/**
+ * Black-and-cream jacquard throw on the chaise (photos 26, 28, 72): crosswise bands of
+ * small geometric motifs (zigzags, diamonds, dots), mustard edge binding. Covers 1.2 m × 0.6 m once.
+ */
+export function throwPattern() {
+  const W = 480, H = 1200; // 4 px per cm; v runs along the throw's length
+  return canvas(W, H, (c) => {
+    c.fillStyle = '#e7e2d6';
+    c.fillRect(0, 0, W, H);
+    const ink = '#2b2a29';
+    let y = 24;
+    let k = 0;
+    while (y < H - 24) {
+      const h = 40 + ((k * 37) % 50);
+      c.fillStyle = ink;
+      const kind = k % 4;
+      if (kind === 0) for (let x = 0; x < W; x += 24) { c.beginPath(); c.moveTo(x, y + h); c.lineTo(x + 12, y); c.lineTo(x + 24, y + h); c.lineTo(x + 18, y + h); c.lineTo(x + 12, y + 14); c.lineTo(x + 6, y + h); c.fill(); }
+      else if (kind === 1) for (let x = 6; x < W; x += 20) for (let yy = y + 6; yy < y + h; yy += 14) c.fillRect(x, yy, 7, 7);
+      else if (kind === 2) for (let x = 0; x < W; x += 32) { c.beginPath(); c.moveTo(x + 16, y + 2); c.lineTo(x + 30, y + h / 2); c.lineTo(x + 16, y + h - 2); c.lineTo(x + 2, y + h / 2); c.fill(); c.fillStyle = '#e7e2d6'; c.fillRect(x + 13, y + h / 2 - 3, 6, 6); c.fillStyle = ink; }
+      else c.fillRect(0, y + h / 2 - 5, W, 10);
+      y += h + 14 + (k % 3) * 8;
+      k++;
+    }
+    c.fillStyle = '#c9a03c';
+    c.fillRect(0, 0, W, 12); c.fillRect(0, H - 12, W, 12); c.fillRect(0, 0, 10, H); c.fillRect(W - 10, 0, 10, H);
+  }, false);
+}
+
 /** Seeded random, so every build draws the same grain. */
 export function rng(seed: number) {
   return () => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { materials, textured } from '../../packages/room-runtime/materials';
-import { duskTexture, marbleTexture, perforationAlpha, rugTexture, screenTexture, shagTexture, tileTexture } from './textures';
+import { duskTexture, marbleTexture, perforationAlpha, rugTexture, screenTexture, shagTexture, throwPattern, tileTexture } from './textures';
 
 /** Colors sampled from the evening photos, pulled back toward daylight albedo. */
 function create() {
@@ -36,17 +36,20 @@ function create() {
     dusk: new THREE.MeshBasicMaterial({ map: duskTexture(), toneMapped: false, color: '#a7aec0' }),
 
     // furniture
-    sofa: textured({ color: '#5a6656', set: 'linen', repeat: 4, normalScale: 1.4, roughness: 1 }),
-    sofaDark: textured({ color: '#465042', set: 'linen', repeat: 4, normalScale: 1.4, roughness: 1 }),
-    throwSage: textured({ color: '#c8cfb9', set: 'wool', repeat: 3, roughness: 1 }),
+    // grey-green chenille (photos 26, 40, 48): darker and less yellow than it first sampled
+    sofa: textured({ color: '#4a5249', set: 'linen', repeat: 5, normalScale: 1.6, roughness: 1 }),
+    sofaDark: textured({ color: '#3d443c', set: 'linen', repeat: 5, normalScale: 1.6, roughness: 1 }),
+    throwSage: textured({ color: '#bcc1aa', set: 'wool', repeat: 3, roughness: 1, side: THREE.DoubleSide }),
+    throwPattern: std('#ffffff', 0.95, { map: throwPattern(), side: THREE.DoubleSide }),
     knitGrey: textured({ color: '#a09a90', set: 'wool', repeat: 5, normalScale: 2, roughness: 1 }),
     pillowPeach: textured({ color: '#e59b7d', set: 'linen', repeat: 3 }),
-    pillowRose: textured({ color: '#c98f98', set: 'linen', repeat: 3 }),
+    pillowRose: textured({ color: '#8c4f6a', set: 'linen', repeat: 3 }), // plum/mustard print (photos 8, 38, 44)
     pillowMustard: textured({ color: '#d4a33c', set: 'linen', repeat: 3 }),
     pillowWhite: textured({ color: '#e9e4da', set: 'linen', repeat: 3 }),
     rug: std('#ffffff', 1, { map: rugTexture() }),
     shag: std('#ffffff', 1, { map: shag }),
-    pouf: textured({ color: '#5b4436', set: 'leather', repeat: 2, roughness: 0.75, normalScale: 0.6 }),
+    pouf: textured({ color: '#544a41', set: 'leather', repeat: 2, roughness: 0.6, normalScale: 0.5 }),
+    poufSeam: std('#3a322c', 0.7),
     marble: new THREE.MeshPhysicalMaterial({ color: '#ffffff', map: marbleTexture(), roughness: 0.18, clearcoat: 0.6, clearcoatRoughness: 0.15 }),
     flutedGrey: std('#5d5953', 0.6),
     teak: textured({ color: '#b46a38', set: 'oak', repeat: 2, roughness: 0.5 }),

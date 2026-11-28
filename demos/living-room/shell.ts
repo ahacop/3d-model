@@ -295,6 +295,10 @@ export function buildShell(m: Mats) {
   walls[1].group.add(radiator(m, 3.24 - 0.06, -0.85, -Math.PI / 2, 0.75, 0.55));
   // shallow pilaster in the east wall behind the sofa arm (mesh: x 3.13 for z 0.3–0.7; photo 150)
   walls[1].group.add(boxSpan([3.11, 0, 0.3], [3.25, ceilingAt(0.7), 0.7], m.wall), boxSpan([3.104, 0, 0.29], [3.11, 0.06, 0.71], m.skirting));
+  // second pilaster behind the sofa, full height (mesh: face x 3.065 for z 2.00–2.25 at every height;
+  // photos 6, 52), with a shallow 5 cm step continuing south to z 2.75 (mesh face x 3.17)
+  walls[1].group.add(boxSpan([3.065, 0, 2.0], [3.25, ceilingAt(2.25), 2.25], m.wall), boxSpan([3.059, 0, 1.994], [3.065, 0.06, 2.256], m.skirting));
+  walls[1].group.add(boxSpan([3.17, 0, 2.25], [3.25, ceilingAt(2.75), 2.75], m.wall), boxSpan([3.164, 0, 2.25], [3.17, 0.06, 2.756], m.skirting));
 
   return { walls, floor, ceiling, extras };
 }

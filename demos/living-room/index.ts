@@ -78,7 +78,7 @@ function layout(): RoomLayout {
       openings: w.openings.map((o) => ({ kind: w.name === 'south' ? 'door' : 'window', u0: o.u0, u1: o.u1 })),
     })),
     objects: [
-      { category: 'sofa', center: [2.66, 0.39, 1.99], size: [1.08, 0.78, 2.88], rotY: 0 },
+      { category: 'sofa', center: [2.54, 0.39, 2.03], size: [0.88, 0.77, 2.89], rotY: 0 },
       { category: 'sofa', center: [1.45, 0.39, 2.97], size: [1.34, 0.78, 0.93], rotY: 0 },
       { category: 'ottoman', center: [1.42, 0.19, 1.3], size: [0.72, 0.38, 0.68], rotY: 0.5 },
       { category: 'table', center: [1.36, 0.21, 1.96], size: [0.72, 0.42, 0.72], rotY: 0 },

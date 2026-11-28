@@ -21,53 +21,111 @@ function soft(min: V3, max: V3, r: number, m: THREE.Material) {
   return cushion([max[0] - min[0], max[1] - min[1], max[2] - min[2]], [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2, (min[2] + max[2]) / 2], r, m);
 }
 
-// --- sectional sofa (photos 6, 26, 28, 44, 72, 150) ----------------------------------------
-// L-shape in the south-east corner: east leg x 2.12–3.22, z 0.55–3.45; south leg x 0.78–3.22, z 2.50–3.45.
+/**
+ * Cloth draped over a seat: lies on the seat from the back (local +x = depth) to the front edge
+ * (local x = 0), then falls down the front to y = drop. Local z runs along the seat, centred.
+ * Low-frequency folds; place the result with the front edge where it belongs.
+ */
+function drape(len: number, depth: number, seatY: number, drop: number, mat: THREE.Material, seed = 1) {
+  const fall = seatY - drop, R = 0.035;
+  const total = depth + Math.PI * R / 2 + fall;
+  const nu = 48, nv = 40;
+  const geo = new THREE.PlaneGeometry(total, len, nu, nv);
+  const pos = geo.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    const s = depth - (pos.getX(i) + total / 2); // s = 0 at the back, increasing toward the front and down
+    const z = pos.getY(i);
+    const fold = 0.012 * Math.sin(z * 9 + seed) * Math.sin(s * 5 + seed * 2) + 0.006 * Math.sin(z * 23 + s * 7);
+    let x: number, y: number;
+    const back = depth - s; // distance from the front edge along the top
+    if (back >= 0) { x = back; y = seatY + 0.008 + Math.max(0, fold); }
+    else if (-back < Math.PI * R / 2) { const a = -back / R; x = -(R + 0.008) * Math.sin(a); y = seatY - R + (R + 0.008) * Math.cos(a); }
+    else { const d = -back - Math.PI * R / 2; x = -R - 0.008 - Math.abs(fold) * 0.6 * Math.min(1, d / 0.1); y = seatY - R - d; }
+    pos.setXYZ(i, x, y, z + 0.01 * Math.sin(s * 6 + seed));
+  }
+  geo.computeVertexNormals();
+  const out = mesh(geo, mat);
+  out.castShadow = true;
+  return out;
+}
+
+// --- BoConcept Osaka corner sofa (photos 6, 26, 28, 40, 44, 72, 150) -----------------------------
+// Measured from the LiDAR mesh: seat top 0.44, arm top 0.67, east back cushions to 0.93,
+// chaise back to 0.78. East section x 2.10–2.98, z 0.58–3.47 with a thin arm at its north end;
+// south section is a resting unit (chaise) x 0.78–2.10, z 2.48–3.47, open west end, tufted seat,
+// its back stops at x 1.15. Slim chrome legs under a thin upholstered frame.
 function sofa(m: Mats) {
   const g = group('sectional-sofa');
-  const SEAT = 0.46, PLINTH = 0.34, BACK_TOP = 0.78, LEG = 0.1;
-  const E = { x0: 2.12, x1: 3.2, z0: 0.55 }, S = { x0: 0.78, z0: 2.5, z1: 3.43 };
-  const backT = 0.22;
-  // plinths (upholstered base)
-  g.add(soft([E.x0, LEG, E.z0], [E.x1, PLINTH, S.z1], 0.03, m.sofaDark));
-  g.add(soft([S.x0, LEG, S.z0], [E.x0 + 0.05, PLINTH, S.z1], 0.03, m.sofaDark));
-  // short metal legs
-  for (const [x, z] of [[E.x0 + 0.06, E.z0 + 0.06], [E.x1 - 0.06, E.z0 + 0.06], [S.x0 + 0.06, S.z0 + 0.06], [S.x0 + 0.06, S.z1 - 0.06], [E.x0 + 0.06, S.z0 + 0.06], [E.x1 - 0.06, S.z1 - 0.06]]) {
-    g.add(cylinder(0.012, LEG + 0.01, [x, LEG / 2, z], m.brushedSteel, 10));
+  const LEG = 0.12, FRAME = 0.3, SEAT = 0.44;
+  const E = { x0: 2.1, x1: 2.98, z0: 0.58 }, S = { x0: 0.78, z0: 2.48, z1: 3.47 };
+  const BACK_E = 2.8, BACK_S = 3.29; // inner face of the back frames (east: catalogue depth 87.5, clear of the pilaster at x 3.065)
+  // frames: one plinth under each section
+  g.add(soft([E.x0, LEG, E.z0], [E.x1, FRAME, S.z1], 0.025, m.sofaDark));
+  g.add(soft([S.x0, LEG, S.z0], [E.x0 + 0.02, FRAME, S.z1], 0.025, m.sofaDark));
+  // slim chrome legs, slightly set in
+  for (const [x, z] of [[E.x0 + 0.08, E.z0 + 0.08], [E.x1 - 0.08, E.z0 + 0.08], [E.x0 + 0.08, 1.6], [E.x1 - 0.08, 1.6], [S.x0 + 0.08, S.z0 + 0.08], [S.x0 + 0.08, S.z1 - 0.08], [E.x0 + 0.08, S.z0 + 0.08], [E.x1 - 0.08, S.z1 - 0.08], [1.45, S.z1 - 0.08]]) {
+    g.add(cylinder(0.011, LEG, [x, LEG / 2, z], m.brushedSteel, 10, 0.008));
   }
-  // backs along the east and south walls
-  g.add(soft([E.x1 - backT, PLINTH - 0.02, E.z0], [E.x1, BACK_TOP, S.z1], 0.06, m.sofa));
-  g.add(soft([S.x0, PLINTH - 0.02, S.z1 - backT], [E.x1 - backT + 0.02, BACK_TOP, S.z1], 0.06, m.sofa));
-  // arms: north end of the east leg, west end of the south leg
-  g.add(soft([E.x0, PLINTH - 0.02, E.z0], [E.x1 - backT + 0.02, 0.63, E.z0 + 0.17], 0.04, m.sofa));
-  g.add(soft([S.x0, PLINTH - 0.02, S.z0], [S.x0 + 0.17, 0.63, S.z1 - backT + 0.02], 0.04, m.sofa));
-  // seat cushions
-  const seat = (x0: number, x1: number, z0: number, z1: number) => g.add(soft([x0 + 0.005, PLINTH - 0.01, z0 + 0.005], [x1 - 0.005, SEAT, z1 - 0.005], 0.05, m.sofa));
-  const ex1 = E.x1 - backT;
-  seat(E.x0, ex1, E.z0 + 0.17, 1.45);
-  seat(E.x0, ex1, 1.45, 2.5);
-  seat(E.x0, ex1, 2.5, S.z1 - backT);
-  seat(S.x0 + 0.17, 1.45, S.z0, S.z1 - backT);
-  seat(1.45, E.x0, S.z0, S.z1 - backT);
-  // tilted back cushions + headrests clipped on top of the frame (photos 6, 44, 54)
-  const backCushion = (c: V3, size: V3, rotY: number) => {
+  // back frames (low, behind the loose cushions)
+  g.add(soft([BACK_E, FRAME - 0.02, E.z0], [E.x1, 0.7, S.z1], 0.04, m.sofa));
+  g.add(soft([1.15, FRAME - 0.02, BACK_S], [BACK_E + 0.02, 0.66, S.z1], 0.04, m.sofa));
+  // thin arm at the north end of the east section
+  g.add(soft([E.x0, FRAME - 0.03, E.z0], [E.x1, 0.67, E.z0 + 0.15], 0.035, m.sofa));
+  // seat cushions with a piped front edge
+  const seat = (x0: number, x1: number, z0: number, z1: number, mat = m.sofa) => {
+    g.add(soft([x0 + 0.004, FRAME - 0.01, z0 + 0.004], [x1 - 0.004, SEAT, z1 - 0.004], 0.045, mat));
+  };
+  seat(E.x0, BACK_E, E.z0 + 0.15, 1.6);
+  seat(E.x0, BACK_E, 1.6, S.z0);
+  seat(E.x0, BACK_E, S.z0, BACK_S);
+  g.add(tube([[E.x0 + 0.01, SEAT - 0.012, E.z0 + 0.16], [E.x0 + 0.01, SEAT - 0.012, BACK_S - 0.01]], 0.006, m.sofaDark, 2));
+  // tufted chaise: one long cushion, button grid (photos 26, 44, 72)
+  seat(S.x0, E.x0, S.z0, S.z1 - 0.02);
+  for (let x = S.x0 + 0.16; x < E.x0 - 0.08; x += 0.22) {
+    for (let z = S.z0 + 0.16; z < S.z1 - 0.1; z += 0.22) {
+      if (x > 1.12 && z > BACK_S - 0.12) continue; // under the back cushion
+      g.add(sphere(0.014, [x, SEAT - 0.004, z], m.sofaDark, [1, 0.45, 1]));
+    }
+  }
+  // loose back cushions leaning on the frames
+  const backCushion = (c: V3, size: V3, rotY: number, tilt: number) => {
     const b = cushion(size, [0, 0, 0], 0.07, m.sofa);
     b.position.set(...c);
     b.rotation.set(0, rotY, 0);
-    b.rotateX(-0.12);
+    b.rotateX(-tilt);
     g.add(b);
   };
-  for (const z of [1.0, 1.95, 2.85]) backCushion([ex1 - 0.08, 0.6, z], [0.9, 0.36, 0.16], -Math.PI / 2);
-  for (const x of [1.13, 2.0]) backCushion([x, 0.6, S.z1 - backT - 0.08], [0.82, 0.36, 0.16], Math.PI);
-  const headrest = (c: V3, len: number, alongZ: boolean) => {
-    const h = cushion(alongZ ? [0.14, 0.13, len] : [len, 0.13, 0.14], c, 0.05, m.sofaDark);
-    g.add(h);
+  // Osaka backs top out at 0.77 (catalogue H 77 on metal legs; mesh 0.73–0.79 on both sections)
+  for (const [z0, z1] of [[E.z0 + 0.15, 1.6], [1.6, S.z0], [S.z0, BACK_S]] as const) backCushion([BACK_E - 0.09, 0.6, (z0 + z1) / 2], [z1 - z0 - 0.02, 0.34, 0.19], -Math.PI / 2, 0.14);
+  backCushion([1.64, 0.6, BACK_S - 0.09], [0.94, 0.34, 0.18], Math.PI, 0.14);
+  // Osaka headrests, 56 × 18 × 14 cm (catalogue), clipped onto the back; mesh tops at 0.94
+  const headrest = (c: V3, alongZ: boolean) => {
+    const size: V3 = alongZ ? [0.14, 0.18, 0.56] : [0.56, 0.18, 0.14];
+    g.add(cushion(size, c, 0.05, m.sofaDark));
+    for (const o of [-0.17, 0.17]) {
+      const p: V3 = alongZ ? [c[0] + 0.02, c[1] - 0.11, c[2] + o] : [c[0] + o, c[1] - 0.11, c[2] + 0.02];
+      g.add(cylinder(0.006, 0.06, p, m.brushedSteel, 8));
+    }
   };
-  headrest([E.x1 - 0.11, BACK_TOP + 0.07, 1.1], 0.55, true);
-  headrest([E.x1 - 0.11, BACK_TOP + 0.07, 2.3], 0.55, true);
-  headrest([1.5, BACK_TOP + 0.07, S.z1 - 0.11], 0.55, false);
-  // sage quilt over the east seats (photos 44, 150)
-  g.add(soft([E.x0 - 0.02, SEAT - 0.005, 0.95], [ex1 - 0.15, SEAT + 0.02, 2.25], 0.008, m.throwSage));
+  headrest([E.x1 - 0.1, 0.83, 1.15], true);
+  headrest([E.x1 - 0.1, 0.83, 2.95], true);
+  // sage quilt over the east seats, falling over the front edge (photos 40, 44)
+  const quilt = drape(1.4, 0.62, SEAT, 0.2, m.throwSage, 2);
+  quilt.position.set(E.x0, 0, 1.72);
+  g.add(quilt);
+  // folded patterned throw lying lengthwise on the chaise, bands across its width (photos 26, 28, 72)
+  const tg = new THREE.PlaneGeometry(0.48, 1.05, 12, 24);
+  const tp = tg.getAttribute('position');
+  for (let i = 0; i < tp.count; i++) {
+    const x = tp.getX(i), y = tp.getY(i);
+    const edge = Math.max(0, Math.abs(x) - 0.2) * 0.25;
+    tp.setZ(i, 0.004 * Math.sin(y * 11) * Math.cos(x * 7) - edge);
+  }
+  tg.computeVertexNormals();
+  const pt = mesh(tg, m.throwPattern, 'chaise-throw');
+  pt.rotation.set(-Math.PI / 2, 0, Math.PI / 2 + 0.03);
+  pt.position.set(1.3, SEAT + 0.01, 2.84);
+  g.add(pt);
   // pillows in the corner and along the south leg (photos 38, 44, 72)
   const pil = (size: V3, pos: V3, ry: number, rx: number, mat: THREE.Material) => {
     const p = pillow(size, mat);
@@ -75,11 +133,10 @@ function sofa(m: Mats) {
     p.rotation.set(rx, ry, 0, 'YXZ');
     g.add(p);
   };
-  pil([0.45, 0.45, 0.16], [2.75, 0.66, 3.0], Math.PI * 0.75, -0.35, m.pillowWhite);
-  pil([0.45, 0.45, 0.16], [2.62, 0.64, 2.68], -Math.PI / 2 - 0.2, -0.3, m.pillowRose);
-  pil([0.4, 0.4, 0.15], [2.45, 0.62, 3.08], Math.PI + 0.3, -0.3, m.pillowMustard);
-  pil([0.42, 0.42, 0.15], [2.75, 0.63, 2.2], -Math.PI / 2 + 0.1, -0.35, m.pillowPeach);
-  pil([0.4, 0.4, 0.14], [1.05, 0.62, 3.05], Math.PI - 0.2, -0.35, m.pillowPeach);
+  pil([0.45, 0.45, 0.16], [2.6, 0.66, 3.0], Math.PI * 0.75, -0.35, m.pillowWhite);
+  pil([0.45, 0.45, 0.16], [2.52, 0.64, 2.66], -Math.PI / 2 - 0.2, -0.3, m.pillowRose);
+  pil([0.4, 0.4, 0.15], [2.36, 0.62, 3.08], Math.PI + 0.3, -0.3, m.pillowMustard);
+  pil([0.42, 0.42, 0.15], [2.62, 0.63, 2.2], -Math.PI / 2 + 0.1, -0.35, m.pillowPeach);
   return g;
 }
 
@@ -92,38 +149,54 @@ function rug(m: Mats) {
   return group('rug', r);
 }
 
-/** Rounded-triangle leather pouf (photos 70, 74, 76) */
+/**
+ * BoConcept Bermuda footstool, medium: 76 × 76 cm, 37 cm high (catalogue); mesh 0.72 × 0.78, ≤0.40.
+ * Soft rounded triangle with pillow-bulged sides, sitting straight on the floor. The top is split
+ * into three panels by seams meeting in a Y at the centre and running to the middle of each side,
+ * then down the sides (photos 70, 72, 74, 76). Stitched seams, no piping.
+ */
 function pouf(m: Mats) {
-  const shape = new THREE.Shape();
-  const R = 0.3, k = 0.62;
-  for (let i = 0; i <= 96; i++) {
-    const a = (i / 96) * Math.PI * 2;
-    const r = R * (1 + 0.13 * Math.cos(3 * a)) * (1 - 0.04 * Math.cos(6 * a));
-    const p = new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r * 1.05);
-    if (i === 0) shape.moveTo(p.x, p.y); else shape.lineTo(p.x, p.y);
-  }
-  const g = new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.07, bevelSegments: 8, curveSegments: 64 });
-  g.rotateX(-Math.PI / 2);
-  g.translate(0, 0.08, 0);
-  // slump the top: soft center
+  const R = 0.43, H = 0.38;
+  const outline = (a: number) => (1 + 0.13 * Math.cos(3 * a)) / 1.13;
+  const profile: [number, number][] = [[0, 0.01], [0.84, 0.01], [0.93, 0.035], [0.98, 0.11], [1, 0.2], [0.985, 0.28], [0.94, 0.33], [0.85, 0.36], [0.6, 0.376], [0.3, 0.381], [0, 0.38]].map(([r, y]) => [r, (y * H) / 0.38] as [number, number]);
+  const g = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r * R, y)), 120);
   const pos = g.getAttribute('position');
   for (let i = 0; i < pos.count; i++) {
-    const y = pos.getY(i);
-    if (y > 0.25) pos.setY(i, y - 0.03 * (1 - Math.min(1, Math.hypot(pos.getX(i), pos.getZ(i)) / (R * k * 1.6))));
+    const x = pos.getX(i), z = pos.getZ(i);
+    const f = outline(Math.atan2(z, x));
+    pos.setX(i, x * f);
+    pos.setZ(i, z * f);
   }
   g.computeVertexNormals();
   boxUV(g);
-  const p = mesh(g, m.pouf, 'pouf');
-  p.position.set(1.42, 0, 1.3);
-  p.rotation.y = 0.5;
+  const p = group('pouf', mesh(g, m.pouf));
+  // stitched seams: walk the lathe profile from the centre out and down at each mid-side angle
+  // (cos 3a = −1), plus a shorter vertical seam at each corner; a hair proud of the surface
+  const seam = (a: number, from: number) => {
+    const f = outline(a), pts: THREE.Vector3[] = [];
+    for (let k = from; k < profile.length; k++) {
+      const [r, y] = profile[profile.length - 1 - k];
+      if (r < 0.02 && k > from) continue;
+      const rr = r * R * f + 0.002;
+      pts.push(new THREE.Vector3(Math.cos(a) * rr, y + (r < 0.9 ? 0.002 : 0), Math.sin(a) * rr));
+    }
+    p.add(mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 64, 0.0025, 5), m.poufSeam));
+  };
+  for (const a of [Math.PI / 3, Math.PI, (5 * Math.PI) / 3]) seam(a, 0);
+  for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) seam(a, 4);
+  p.position.set(1.44, 0, 1.32);
+  p.rotation.y = 0.35;
   return p;
 }
 
-/** Round sintered-stone coffee table on a fluted pedestal, tray with candles (photos 38, 42, 74, 80) */
+/**
+ * BoConcept Santiago coffee table, round Ø80, 44 cm high, 2.5 cm ceramic top (catalogue; mesh top
+ * at 0.43). Stone-look ceramic top on a fluted ash-grey pedestal, tray with candles (photos 38, 42, 74, 80).
+ */
 function coffeeTable(m: Mats) {
   const g = group('coffee-table');
-  const H = 0.42;
-  g.add(cylinder(0.36, 0.022, [0, H - 0.011, 0], m.marble, 64));
+  const H = 0.44;
+  g.add(cylinder(0.4, 0.025, [0, H - 0.0125, 0], m.marble, 72));
   const flutes = 28;
   const pts: [number, number][] = [[0, 0], [0.19, 0], [0.19, 0.02], [0.16, 0.03], [0.16, H - 0.03], [0.12, H - 0.022], [0, H - 0.022]];
   g.add(lathe(pts, m.flutedGrey, flutes));
@@ -139,19 +212,19 @@ function coffeeTable(m: Mats) {
   return g;
 }
 
-/** Two-tier white side table with splayed oak legs and a basket (photos 120, 123, 126, 150) */
+/** Two-tier white side table, Ø44 (mesh top x 2.29–2.73 at 0.49), beside the sofa arm; splayed oak legs, basket (photos 120, 123, 126, 150) */
 function sideTable(m: Mats) {
   const g = group('side-table');
-  g.add(cylinder(0.24, 0.025, [0, 0.49, 0], m.whiteLaminate, 48));
-  g.add(cylinder(0.2, 0.018, [0, 0.2, 0], m.whiteLaminate, 48));
+  g.add(cylinder(0.215, 0.025, [0, 0.49, 0], m.whiteLaminate, 48));
+  g.add(cylinder(0.175, 0.018, [0, 0.2, 0], m.whiteLaminate, 48));
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + 0.4;
-    g.add(tube([[Math.cos(a) * 0.23, 0, Math.sin(a) * 0.23], [Math.cos(a) * 0.15, 0.48, Math.sin(a) * 0.15]], 0.016, m.oak, 2));
+    g.add(tube([[Math.cos(a) * 0.2, 0, Math.sin(a) * 0.2], [Math.cos(a) * 0.13, 0.48, Math.sin(a) * 0.13]], 0.016, m.oak, 2));
   }
-  g.add(cylinder(0.15, 0.12, [0, 0.27, 0], m.rattan, 24));
+  g.add(cylinder(0.13, 0.12, [0, 0.27, 0], m.rattan, 24));
   g.add(box([0.17, 0.02, 0.05], [0.03, 0.512, 0.04], m.remoteBlack));
   g.add(box([0.12, 0.015, 0.04], [-0.08, 0.51, -0.05], m.whiteLaminate));
-  g.position.set(2.5, 0, 0.42);
+  g.position.set(2.51, 0, 0.36);
   return g;
 }
 
@@ -268,10 +341,10 @@ function shelving(m: Mats) {
 }
 
 // --- lamps ---------------------------------------------------------------------------------------
-/** Black perforated drum pendant with a gold interior (photos 2, 4) */
+/** IKEA NYMÖ shade, black/brass-colour, Ø44 × 33 cm (catalogue; model inferred from photos 2, 4) */
 function drumPendant(m: Mats) {
   const g = group('drum-pendant');
-  const r = 0.225, h = 0.3, bottom = 1.68;
+  const r = 0.22, h = 0.33, bottom = 1.65;
   const drum = mesh(new THREE.CylinderGeometry(r, r, h, 64, 1, true), m.perforated);
   drum.castShadow = false; // the bulb sits inside it
   drum.position.y = bottom + h / 2;
