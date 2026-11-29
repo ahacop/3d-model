@@ -373,8 +373,8 @@ export function buildShell(m: Mats) {
   const oak = mesh(flat(POLYGON, () => 0, false), m.floor, 'oak-floor');
   oak.castShadow = false;
   floor.add(oak);
-  // kitchen tiles: the strip along the west wall (photo 105)
-  const tiles = mesh(flat([[PARTITION_K_X, 0.46], [KITCHEN_W_X, 0.46], [KITCHEN_W_X, -1.35], [PARTITION_K_X, -1.35]], () => 0.003, false), m.tile, 'tiles');
+  // kitchen tiles: the whole Kochen strip, from the dining edge (photo 105) to the Diele wall
+  const tiles = mesh(flat([[PARTITION_K_X, 3.55], [KITCHEN_W_X, 3.55], [KITCHEN_W_X, -1.35], [PARTITION_K_X, -1.35]], () => 0.003, false), m.tile, 'tiles');
   tiles.castShadow = false;
   floor.add(tiles);
   // floor continues under the facade into the window reveal
