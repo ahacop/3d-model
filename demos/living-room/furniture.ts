@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, boxSpan, boxUV, cushion, cylinder, lathe, mesh, pillow, sphere, tube, type V3 } from '../../packages/room-runtime/helpers';
 import type { Mats } from './materials';
-import { ceilingAt, onWall, WALLS } from './shell';
+import { ceilingAt, EAST_X, onWall, WALLS } from './shell';
 import { dogPrint, harePrint, mountainPoster } from './textures';
 
 /**
@@ -446,9 +446,9 @@ function wallDecor(m: Mats, poster: THREE.Texture | null) {
   const mirrors = group('mirror-cluster');
   for (const [x, y, r] of [[1.13, 1.68, 0.15], [0.9, 1.54, 0.11], [1.36, 1.8, 0.1], [0.95, 1.83, 0.075], [1.35, 1.55, 0.085]]) {
     const rim = mesh(new THREE.TorusGeometry(r, 0.008, 8, 48), m.brass);
-    rim.position.set(3.24 - x, y, 0.01);
+    rim.position.set(EAST_X - x, y, 0.01);
     const glass = mesh(new THREE.CircleGeometry(r, 48), m.mirror);
-    glass.position.set(3.24 - x, y, 0.006);
+    glass.position.set(EAST_X - x, y, 0.006);
     mirrors.add(rim, glass);
   }
   out.push([2, onWall(mirrors, south, 0, 0, 0)]);

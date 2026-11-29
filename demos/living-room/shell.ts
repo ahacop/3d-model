@@ -9,6 +9,8 @@ import type { Mats } from './materials';
  * up to 9 cm off and missed the dining wing's outline). North (−z) is the terrace facade.
  */
 
+/** East wall face: Wohnen is 4.25 m wide on the architect's floor plan (the scan had 4.30 m) */
+export const EAST_X = 3.19;
 /** The ceiling rises toward the south: 2.30 m at the dining window, 2.69 m at the south wall. */
 export const ceilingAt = (z: number) => 2.49 + 0.055 * z;
 export const CEILING_MAX = ceilingAt(3.55);
@@ -17,7 +19,7 @@ export const BEAM = { z0: -0.56, z1: -0.13, bottom: 2.41 };
 
 /** Interior floor outline (x, z), counter-clockwise seen from above */
 export const POLYGON: [number, number][] = [
-  [3.24, -1.45], [3.24, 3.55], [-1.06, 3.55], [-1.06, -0.28], [-1.18, -0.28], [-1.18, 0.46],
+  [EAST_X, -1.45], [EAST_X, 3.55], [-1.06, 3.55], [-1.06, -0.28], [-1.18, -0.28], [-1.18, 0.46],
   [-3.18, 0.46], [-3.18, -3.57], [-0.35, -3.57], [-0.35, -1.45],
 ];
 
@@ -50,13 +52,13 @@ export const DINING_WINDOW = { x0: -1.36, x1: -0.66, sill: 1.0, head: 2.2 };
 export const DOOR = { x0: -0.86, x1: -0.04, h: 2.1 };
 
 export const WALLS: WallDef[] = [
-  wall('facade', [-0.35, FACADE_Z], [3.24, FACADE_Z], {
+  wall('facade', [-0.35, FACADE_Z], [EAST_X, FACADE_Z], {
     thickness: 0.3, ext: [0, 0.3], // inside corner at the dining glazing: no overlap
     openings: [{ kind: 'rect', u0: WINDOW.x0 + 0.35, u1: WINDOW.x1 + 0.35, v0: 0, v1: WINDOW.top }],
   }),
-  wall('east', [3.24, FACADE_Z], [3.24, 3.55]),
-  wall('south', [3.24, 3.55], [-1.06, 3.55], {
-    openings: [{ kind: 'rect', u0: 3.24 - DOOR.x1, u1: 3.24 - DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
+  wall('east', [EAST_X, FACADE_Z], [EAST_X, 3.55]),
+  wall('south', [EAST_X, 3.55], [-1.06, 3.55], {
+    openings: [{ kind: 'rect', u0: EAST_X - DOOR.x1, u1: EAST_X - DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
   }),
   // west wall 3.83 m, from the architect's floor plan (Wohnen 4.25 m wide for scale); the scan
   // made it 4.00 m and a slack tape (303 cm, door edge to wall end) suggested 3.91 m
@@ -142,8 +144,8 @@ function glazing(m: Mats, w: WallDef, sashes: [number, number][], bottom: number
 /** Marble step inside the glazing, along the facade and the dining wing's terrace side (photos 18, 156, 159) */
 function windowStep(m: Mats) {
   const g = new THREE.Group();
-  g.add(boxSpan([-0.35, 0, STEP.z0], [3.24, STEP.h, STEP.z1], m.stepStone));
-  g.add(boxSpan([-0.35, 0, STEP.z1], [3.24, 0.05, STEP.z1 + 0.012], m.skirting));
+  g.add(boxSpan([-0.35, 0, STEP.z0], [EAST_X, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([-0.35, 0, STEP.z1], [EAST_X, 0.05, STEP.z1 + 0.012], m.skirting));
   g.add(boxSpan([-0.67, 0, -3.57], [-0.2, STEP.h, STEP.z1], m.stepStone));
   g.add(boxSpan([-0.682, 0, -3.57], [-0.67, 0.05, STEP.z1], m.skirting));
   return g;
@@ -319,7 +321,7 @@ export function buildShell(m: Mats) {
   // south wall: skirting stops at the door; facade carries none (the step runs along it)
   const south = walls[2];
   south.group.remove(south.group.children[south.group.children.length - 1]);
-  south.group.add(skirting(south.def, m, 0, 3.24 - DOOR.x1 - 0.09), skirting(south.def, m, 3.24 - DOOR.x0 + 0.09, south.def.length));
+  south.group.add(skirting(south.def, m, 0, EAST_X - DOOR.x1 - 0.09), skirting(south.def, m, EAST_X - DOOR.x0 + 0.09, south.def.length));
 
   const floor = new THREE.Group();
   floor.name = 'floor';
@@ -331,7 +333,7 @@ export function buildShell(m: Mats) {
   tiles.castShadow = false;
   floor.add(tiles);
   // floor continues under the facade into the window reveal
-  floor.add(boxSpan([-0.35, -0.02, FACADE_Z - 0.3], [3.24, 0, FACADE_Z], m.floor));
+  floor.add(boxSpan([-0.35, -0.02, FACADE_Z - 0.3], [EAST_X, 0, FACADE_Z], m.floor));
 
   const ceiling = new THREE.Group();
   ceiling.name = 'ceiling';
@@ -340,11 +342,11 @@ export function buildShell(m: Mats) {
   ceiling.add(plane);
   // window head soffit along the facade, continuing as a header over the dining opening (photos 18, 111, 135)
   const soffit = new THREE.Group();
-  soffit.add(boxSpan([-1.06, 2.2, -1.62], [3.24, ceilingAt(-1.3) + 0.02, -1.3], m.ceiling));
+  soffit.add(boxSpan([-1.06, 2.2, -1.62], [EAST_X, ceilingAt(-1.3) + 0.02, -1.3], m.ceiling));
   ceiling.add(soffit, backdrop(m));
   // ceiling beam across the room at the kitchen end of the TV wall: underside 2.41 m (owner's tape;
   // mesh 2.40), against 2.50 m beside it. Mesh: z −0.56…−0.13, from the TV-wall line to the east wall.
-  const beam = boxSpan([-1.18, BEAM.bottom, BEAM.z0], [3.24, ceilingAt(BEAM.z1) + 0.02, BEAM.z1], m.ceiling);
+  const beam = boxSpan([-1.18, BEAM.bottom, BEAM.z0], [EAST_X, ceilingAt(BEAM.z1) + 0.02, BEAM.z1], m.ceiling);
   beam.name = 'ceiling-beam';
   ceiling.add(beam);
 
@@ -360,13 +362,17 @@ export function buildShell(m: Mats) {
   // door leaf belongs to the west wall so the cutaway hides it with that wall
   walls[3].group.add(doorLeaf(m), wallDevices(m));
   // living-room radiator under the travel poster, east wall north end (photos 4, 120)
-  walls[1].group.add(radiator(m, 3.24 - 0.06, -0.85, -Math.PI / 2, 0.75, 0.55));
-  // shallow pilaster in the east wall behind the sofa arm (mesh: x 3.13 for z 0.3–0.7; photo 150)
-  walls[1].group.add(boxSpan([3.11, 0, 0.3], [3.25, ceilingAt(0.7), 0.7], m.wall), boxSpan([3.104, 0, 0.29], [3.11, 0.06, 0.71], m.skirting));
-  // second pilaster behind the sofa, full height (mesh: face x 3.065 for z 2.00–2.25 at every height;
-  // photos 6, 52), with a shallow 5 cm step continuing south to z 2.75 (mesh face x 3.17)
-  walls[1].group.add(boxSpan([3.065, 0, 2.0], [3.25, ceilingAt(2.25), 2.25], m.wall), boxSpan([3.059, 0, 1.994], [3.065, 0.06, 2.256], m.skirting));
-  walls[1].group.add(boxSpan([3.17, 0, 2.25], [3.25, ceilingAt(2.75), 2.75], m.wall), boxSpan([3.164, 0, 2.25], [3.17, 0.06, 2.756], m.skirting));
+  walls[1].group.add(radiator(m, EAST_X - 0.06, -0.85, -Math.PI / 2, 0.75, 0.55));
+  // east-wall piers, positions and widths from the floor plan (from the south wall: 1.36 clear,
+  // pier 26, 1.355 clear, pier 25.5); depths from the mesh (13 and 17.5 cm; photos 6, 52, 150)
+  const pier = (z0: number, z1: number, depth: number) => {
+    const face = EAST_X - depth;
+    walls[1].group.add(boxSpan([face, 0, z0], [EAST_X + 0.01, ceilingAt(z1), z1], m.wall), boxSpan([face - 0.006, 0, z0 - 0.006], [face, 0.06, z1 + 0.006], m.skirting));
+  };
+  pier(3.55 - 3.23, 3.55 - 2.975, 0.13); // behind the sofa arm
+  pier(3.55 - 1.62, 3.55 - 1.36, 0.175); // behind the sofa
+  // shallow 5 cm step continuing south from the second pier (mesh face 7 cm off the wall)
+  walls[1].group.add(boxSpan([EAST_X - 0.07, 0, 3.55 - 1.36], [EAST_X + 0.01, ceilingAt(3.55 - 0.86), 3.55 - 0.86], m.wall), boxSpan([EAST_X - 0.076, 0, 3.55 - 1.36], [EAST_X - 0.07, 0.06, 3.55 - 0.854], m.skirting));
 
   return { walls, floor, ceiling, extras };
 }
