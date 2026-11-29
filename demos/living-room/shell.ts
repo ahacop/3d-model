@@ -227,7 +227,8 @@ function wallDevices(m: Mats) {
 function doorLeaf(m: Mats) {
   const g = new THREE.Group();
   g.name = 'door';
-  const w = DOOR.x1 - DOOR.x0 - 0.02, h = DOOR.h - 0.01, t = 0.04;
+  // leaf 87 cm wide (owner's tape, 2026-11-29); it laps the 82 cm scanned opening's frame
+  const w = 0.87, h = DOOR.h - 0.01, t = 0.04;
   g.add(box([w, h, t], [w / 2, h / 2, 0], m.doorPaint));
   // raised panels: 2 columns × 3 rows on the visible face
   const rows = [[0.12, 0.85], [0.95, 1.55], [1.65, 1.98]];
