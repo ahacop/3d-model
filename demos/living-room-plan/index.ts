@@ -41,17 +41,10 @@ const num = (key: string, fallback: number) => (query.has(key) && Number.isFinit
 const PLAN = {
   /** kitchen-side end of the run (u): 8 cm past the double outlet's right edge (20 cm from the wall end) */
   runEnd: WALLS[3].length - 0.2 + num('pastOutlet', 0.08),
-  /**
-   * bottom of the horizontal Luganos: 15 cm puts the outlets (22.5–32 cm) well inside the 77,
-   * about 5.6 cm above its bottom panel (at 20 cm they sat only ~0.6 cm above it)
-   */
-  bottom: num('bottom', 0.15),
-  /**
-   * gap between the horizontal run and the Como / vertical hung above it: 20 cm is a usable
-   * shelf on top of the 77 (8 cm was neither closed nor useful). The beam caps it near 28 cm,
-   * keeping ~5 cm under the beam to lift the pieces onto their wall hooks.
-   */
-  gap: num('gap', 0.2),
+  /** bottom of the horizontal Luganos: 20 cm hides the outlets (22.5–32 cm) behind the 77 */
+  bottom: num('bottom', 0.2),
+  /** gap between the horizontal run and the Como / vertical hung above it */
+  gap: num('gap', 0.08),
   /** TV centre along the wall (room z): centred on the open stretch of the 192 beside the Como */
   tvZ: num('tv', NaN),
 };
