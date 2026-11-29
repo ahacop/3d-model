@@ -239,14 +239,22 @@ function doorLeaf(m: Mats) {
   }
   g.add(box([0.03, 0.2, 0.01], [w - 0.07, 1.02, t / 2 + 0.015], m.brass));
   g.add(box([0.12, 0.02, 0.02], [w - 0.1, 1.05, t / 2 + 0.03], m.brass));
-  // two hinge knuckles standing just off the hinge edge (photos 14, 195)
-  for (const y of [0.3, 1.75]) g.add(cylinder(0.007, 0.11, [-0.009, y, 0], m.brass, 16));
   // hinged on the outer edge of the 9.5 cm casing, not inside the opening: with the door open the
-  // whole casing shows, then a ~1.5 cm hinge gap, then the leaf (photos 14, 195); opened ~95°
+  // whole casing shows, then a ~1.2 cm hinge gap, then the leaf (photos 14, 195); opened ~95°
   // so it rests along the west wall
-  g.position.set(DOOR.x0 - 0.095 - 0.016, 0, 3.55 - 0.028 - t / 2);
+  g.position.set(DOOR.x0 - 0.095 - 0.012 - t / 2, 0, 3.536);
   g.rotation.y = Math.PI / 2 + 0.06;
-  return g;
+  // hinges: a knuckle at the leaf's room-side hinge corner, and a leaf plate bridging the gap
+  // to the casing's outer edge, where it is screwed on
+  const door = new THREE.Group();
+  door.add(g);
+  const knuckle = new THREE.Vector3(-0.007, 0, t / 2 + 0.002).applyEuler(g.rotation).add(g.position);
+  const casingEdge = DOOR.x0 - 0.095;
+  for (const y of [0.3, 1.75]) {
+    door.add(cylinder(0.007, 0.11, [knuckle.x, y, knuckle.z], m.brass, 16));
+    door.add(boxSpan([knuckle.x, y - 0.05, knuckle.z - 0.001], [casingEdge + 0.006, y + 0.05, knuckle.z + 0.001], m.brass));
+  }
+  return door;
 }
 
 /** Hallway seen through the open door: oak floor, kilim runner, white walls (photos 14, 24) */
