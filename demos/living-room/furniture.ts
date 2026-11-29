@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, boxSpan, boxUV, cushion, cylinder, lathe, mesh, pillow, sphere, tube, type V3 } from '../../packages/room-runtime/helpers';
 import type { Mats } from './materials';
-import { ceilingAt, EAST_X, onWall, WALLS } from './shell';
+import { ceilingAt, DINING_N_Z, EAST_X, KITCHEN_W_X, onWall, WALLS } from './shell';
 import { dogPrint, harePrint, mountainPoster } from './textures';
 
 /**
@@ -490,21 +490,23 @@ function dining(m: Mats) {
   stool.add(box([0.2, 0.06, 0.15], [0, 0.51, 0], m.pillowMustard));
   stool.position.set(-1.45, 0, -1.55);
   g.add(stool);
-  // mustard-oak sideboard on the north wall, cork board, lamp and dried grass (photos 18, 20)
-  g.add(boxSpan([-2.95, 0.16, -3.56], [-1.75, 0.78, -3.16], m.mustardOak));
-  g.add(boxSpan([-2.95, 0.18, -3.16], [-2.36, 0.76, -3.155], m.mustardOak), boxSpan([-2.34, 0.18, -3.16], [-1.75, 0.76, -3.155], m.mustardOak));
-  for (const x of [-2.9, -1.8]) for (const z of [-3.5, -3.22]) g.add(cylinder(0.015, 0.16, [x, 0.08, z], m.oak, 8));
-  const cork = cylinder(0.19, 0.02, [-2.35, 1.45, -3.56], m.cork, 48);
+  // mustard-oak sideboard on the north wall, cork board, lamp and dried grass (photos 18, 20);
+  // scanned against the wall at z −3.57, so it moves with the wall (N = shift to the plan's wall)
+  const N = DINING_N_Z + 3.57;
+  g.add(boxSpan([-2.95, 0.16, -3.56 + N], [-1.75, 0.78, -3.16 + N], m.mustardOak));
+  g.add(boxSpan([-2.95, 0.18, -3.16 + N], [-2.36, 0.76, -3.155 + N], m.mustardOak), boxSpan([-2.34, 0.18, -3.16 + N], [-1.75, 0.76, -3.155 + N], m.mustardOak));
+  for (const x of [-2.9, -1.8]) for (const z of [-3.5 + N, -3.22 + N]) g.add(cylinder(0.015, 0.16, [x, 0.08, z], m.oak, 8));
+  const cork = cylinder(0.19, 0.02, [-2.35, 1.45, -3.56 + N], m.cork, 48);
   cork.rotation.x = Math.PI / 2;
   g.add(cork);
-  g.add(lathe([[0, 0], [0.06, 0], [0.07, 0.1], [0.02, 0.2], [0, 0.2]], m.ceramicWhite, 20).translateX(-2.75).translateY(0.78).translateZ(-3.37));
+  g.add(lathe([[0, 0], [0.06, 0], [0.07, 0.1], [0.02, 0.2], [0, 0.2]], m.ceramicWhite, 20).translateX(-2.75).translateY(0.78).translateZ(-3.37 + N));
   const lampShade = mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.14, 32, 1, true), m.linenShade);
-  lampShade.position.set(-2.75, 1.03, -3.37);
+  lampShade.position.set(-2.75, 1.03, -3.37 + N);
   g.add(lampShade);
-  g.add(cylinder(0.08, 0.2, [-1.95, 0.88, -3.37], m.terracotta, 20));
+  g.add(cylinder(0.08, 0.2, [-1.95, 0.88, -3.37 + N], m.terracotta, 20));
   for (let i = 0; i < 9; i++) {
     const a = (i / 9) * Math.PI * 2;
-    g.add(tube([[-1.95, 0.95, -3.37], [-1.95 + Math.cos(a) * 0.25, 1.65 + (i % 3) * 0.1, -3.37 + Math.sin(a) * 0.18]], 0.006, m.driedGrass, 2));
+    g.add(tube([[-1.95, 0.95, -3.37 + N], [-1.95 + Math.cos(a) * 0.25, 1.65 + (i % 3) * 0.1, -3.37 + N + Math.sin(a) * 0.18]], 0.006, m.driedGrass, 2));
   }
   // black dome pendant over the table
   const dome = lathe([[0.005, 0.2], [0.03, 0.2], [0.05, 0.16], [0.12, 0.08], [0.17, 0.0]], m.domeBlack, 40);
@@ -516,7 +518,7 @@ function dining(m: Mats) {
 
 function kitchen(m: Mats) {
   const g = group('kitchen');
-  const X = -3.18;
+  const X = KITCHEN_W_X;
   // counter run with mint fronts (photo 105), storage object (−2.92, −0.20) in the scan
   g.add(boxSpan([X, 0.1, -0.55], [X + 0.6, 0.88, 0.44], m.mintCabinet));
   g.add(boxSpan([X, 0.88, -0.57], [X + 0.63, 0.92, 0.44], m.counter));

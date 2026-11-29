@@ -11,6 +11,20 @@ import type { Mats } from './materials';
 
 /** East wall face: Wohnen is 4.25 m wide on the architect's floor plan (the scan had 4.30 m) */
 export const EAST_X = 3.19;
+/*
+ * From the architect's floor plan (data/floor-plan.jpeg, 66.3 px/m, scale checked against its printed
+ * 4.25 m and the east-wall dimension chain; ±1.5 cm): the Kochen/Wohnen partition is 16.5 cm thick
+ * and ends 3.86 m from the Diele wall; Kochen is 2.01 m wide; Essen's north wall is 14 cm further
+ * south than the scan put it.
+ */
+/** free (kitchen-end) edge of the TV wall */
+export const WEST_END_Z = -0.31;
+/** kitchen face of the Kochen/Wohnen partition */
+export const PARTITION_K_X = -1.225;
+/** Kochen/Essen west wall face */
+export const KITCHEN_W_X = -3.23;
+/** Essen north wall face */
+export const DINING_N_Z = -3.43;
 /** The ceiling rises toward the south: 2.30 m at the dining window, 2.69 m at the south wall. */
 export const ceilingAt = (z: number) => 2.49 + 0.055 * z;
 export const CEILING_MAX = ceilingAt(3.55);
@@ -19,8 +33,8 @@ export const BEAM = { z0: -0.56, z1: -0.13, bottom: 2.41 };
 
 /** Interior floor outline (x, z), counter-clockwise seen from above */
 export const POLYGON: [number, number][] = [
-  [EAST_X, -1.45], [EAST_X, 3.55], [-1.06, 3.55], [-1.06, -0.28], [-1.18, -0.28], [-1.18, 0.46],
-  [-3.18, 0.46], [-3.18, -3.57], [-0.35, -3.57], [-0.35, -1.45],
+  [EAST_X, -1.45], [EAST_X, 3.55], [-1.06, 3.55], [-1.06, WEST_END_Z], [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 0.46],
+  [KITCHEN_W_X, 0.46], [KITCHEN_W_X, DINING_N_Z], [-0.35, DINING_N_Z], [-0.35, -1.45],
 ];
 
 export function insideRoom(x: number, z: number) {
@@ -48,8 +62,8 @@ function wall(name: string, a: [number, number], b: [number, number], extra: Par
 export const FACADE_Z = -1.45;
 export const STEP = { z0: -1.63, z1: -1.3, h: 0.14 };
 export const WINDOW = { x0: -0.26, x1: 3.06, top: 2.2 };
-export const DINING_WINDOW = { x0: -1.36, x1: -0.66, sill: 1.0, head: 2.2 };
-export const DOOR = { x0: -0.86, x1: -0.04, h: 2.1 };
+export const DINING_WINDOW = { x0: -1.64, x1: -0.8, sill: 1.0, head: 2.2 }; // x from the floor plan
+export const DOOR = { x0: -0.77, x1: 0.03, h: 2.1 }; // x from the floor plan (80 cm opening)
 
 export const WALLS: WallDef[] = [
   wall('facade', [-0.35, FACADE_Z], [EAST_X, FACADE_Z], {
@@ -60,18 +74,18 @@ export const WALLS: WallDef[] = [
   wall('south', [EAST_X, 3.55], [-1.06, 3.55], {
     openings: [{ kind: 'rect', u0: EAST_X - DOOR.x1, u1: EAST_X - DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
   }),
-  // west wall 3.83 m, from the architect's floor plan (Wohnen 4.25 m wide for scale); the scan
-  // made it 4.00 m and a slack tape (303 cm, door edge to wall end) suggested 3.91 m
-  wall('west', [-1.06, 3.55], [-1.06, -0.28], { thickness: 0.12, ext: [0.3, 0] }),
-  wall('kitchen-east', [-1.18, -0.28], [-1.18, 0.46], { thickness: 0.12, ext: [0, 0.3] }),
-  wall('kitchen-south', [-1.18, 0.46], [-3.18, 0.46], { ext: [0, 0.3] }), // no overlap through the thin west wall
-  wall('dining-west', [-3.18, 0.46], [-3.18, -3.57]),
-  wall('dining-north', [-3.18, -3.57], [-0.35, -3.57], {
+  // west wall 3.86 m, from the floor plan; the scan made it 4.00 m and a slack tape (303 cm, door
+  // edge to wall end) suggested 3.91 m
+  wall('west', [-1.06, 3.55], [-1.06, WEST_END_Z], { thickness: -1.06 - PARTITION_K_X, ext: [0.3, 0] }),
+  wall('kitchen-east', [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 0.46], { thickness: -1.06 - PARTITION_K_X, ext: [0, 0.3] }),
+  wall('kitchen-south', [PARTITION_K_X, 0.46], [KITCHEN_W_X, 0.46], { ext: [0, 0.3] }), // no overlap through the thin west wall
+  wall('dining-west', [KITCHEN_W_X, 0.46], [KITCHEN_W_X, DINING_N_Z]),
+  wall('dining-north', [KITCHEN_W_X, DINING_N_Z], [-0.35, DINING_N_Z], {
     thickness: 0.35,
-    openings: [{ kind: 'rect', u0: DINING_WINDOW.x0 + 3.18, u1: DINING_WINDOW.x1 + 3.18, v0: DINING_WINDOW.sill, v1: DINING_WINDOW.head }],
+    openings: [{ kind: 'rect', u0: DINING_WINDOW.x0 - KITCHEN_W_X, u1: DINING_WINDOW.x1 - KITCHEN_W_X, v0: DINING_WINDOW.sill, v1: DINING_WINDOW.head }],
   }),
   // glazed onto the recessed terrace (mesh shows no wall surface here, only frames)
-  wall('dining-east', [-0.35, -3.57], [-0.35, FACADE_Z], {
+  wall('dining-east', [-0.35, DINING_N_Z], [-0.35, FACADE_Z], {
     thickness: 0.3, ext: [0.3, 0],
     openings: [{ kind: 'rect', u0: 0.12, u1: 2.0, v0: 0, v1: WINDOW.top }],
   }),
@@ -146,8 +160,8 @@ function windowStep(m: Mats) {
   const g = new THREE.Group();
   g.add(boxSpan([-0.35, 0, STEP.z0], [EAST_X, STEP.h, STEP.z1], m.stepStone));
   g.add(boxSpan([-0.35, 0, STEP.z1], [EAST_X, 0.05, STEP.z1 + 0.012], m.skirting));
-  g.add(boxSpan([-0.67, 0, -3.57], [-0.2, STEP.h, STEP.z1], m.stepStone));
-  g.add(boxSpan([-0.682, 0, -3.57], [-0.67, 0.05, STEP.z1], m.skirting));
+  g.add(boxSpan([-0.67, 0, DINING_N_Z], [-0.2, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([-0.682, 0, DINING_N_Z], [-0.67, 0.05, STEP.z1], m.skirting));
   return g;
 }
 
@@ -155,7 +169,7 @@ function windowStep(m: Mats) {
 function diningWindow(m: Mats) {
   const g = new THREE.Group();
   const { x0, x1, sill, head } = DINING_WINDOW;
-  const z = -3.57 - 0.22;
+  const z = DINING_N_Z - 0.22;
   const frame = (a: number, b: number, c: number, d: number) => g.add(boxSpan([a, c, z - 0.035], [b, d, z + 0.035], m.windowFrame));
   frame(x0, x0 + 0.07, sill, head); frame(x1 - 0.07, x1, sill, head);
   frame(x0, x1, sill, sill + 0.08); frame(x0, x1, head - 0.08, head);
@@ -163,8 +177,8 @@ function diningWindow(m: Mats) {
   glass.position.set((x0 + x1) / 2, (sill + head) / 2, z + 0.01);
   glass.castShadow = false;
   g.add(glass);
-  g.add(boxSpan([x0 - 0.03, sill - 0.02, -3.57 - 0.24], [x1 + 0.03, sill, -3.57 + 0.02], m.windowFrame)); // sill board
-  g.add(radiator(m, (x0 + x1) / 2, -3.57 + 0.06, 0, 0.78, 0.55));
+  g.add(boxSpan([x0 - 0.03, sill - 0.02, DINING_N_Z - 0.24], [x1 + 0.03, sill, DINING_N_Z + 0.02], m.windowFrame)); // sill board
+  g.add(radiator(m, (x0 + x1) / 2, DINING_N_Z + 0.06, 0, 0.78, 0.55));
   return g;
 }
 
@@ -329,7 +343,7 @@ export function buildShell(m: Mats) {
   oak.castShadow = false;
   floor.add(oak);
   // kitchen tiles: the strip along the west wall (photo 105)
-  const tiles = mesh(flat([[-1.18, 0.46], [-3.18, 0.46], [-3.18, -1.35], [-1.18, -1.35]], () => 0.003, false), m.tile, 'tiles');
+  const tiles = mesh(flat([[PARTITION_K_X, 0.46], [KITCHEN_W_X, 0.46], [KITCHEN_W_X, -1.35], [PARTITION_K_X, -1.35]], () => 0.003, false), m.tile, 'tiles');
   tiles.castShadow = false;
   floor.add(tiles);
   // floor continues under the facade into the window reveal
@@ -346,7 +360,7 @@ export function buildShell(m: Mats) {
   ceiling.add(soffit, backdrop(m));
   // ceiling beam across the room at the kitchen end of the TV wall: underside 2.41 m (owner's tape;
   // mesh 2.40), against 2.50 m beside it. Mesh: z −0.56…−0.13, from the TV-wall line to the east wall.
-  const beam = boxSpan([-1.18, BEAM.bottom, BEAM.z0], [EAST_X, ceilingAt(BEAM.z1) + 0.02, BEAM.z1], m.ceiling);
+  const beam = boxSpan([PARTITION_K_X, BEAM.bottom, BEAM.z0], [EAST_X, ceilingAt(BEAM.z1) + 0.02, BEAM.z1], m.ceiling);
   beam.name = 'ceiling-beam';
   ceiling.add(beam);
 

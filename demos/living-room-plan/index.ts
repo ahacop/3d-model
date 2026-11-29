@@ -24,7 +24,7 @@ import { BEAM, ceilingAt, onWall, WALLS } from '../living-room/shell';
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
  *
  * Constraints on this wall (measured): the room door rests along the wall from the south corner
- * to 2.95 m from the kitchen-end edge when open (wall length 3.83 m from the floor plan); outlet and phone jack at 22.5–32 cm and the
+ * to 2.98 m from the kitchen-end edge when open (wall length 3.86 m from the floor plan); outlet and phone jack at 22.5–32 cm and the
  * light switch at 98.5–121 cm, all 20–48 cm from the kitchen end (covered, with cut-outs);
  * ceiling beam 2.41 m over z −0.56…−0.13; ceiling about 2.49 m beside it.
  */
@@ -231,7 +231,7 @@ function fitReport(tvTop: number) {
   const ceiling = Math.min(ceilingAt(za), ceilingAt(zb), underBeam ? BEAM.bottom : Infinity);
   const runStartZ = zAt(PLAN.runEnd - 1.92 - 0.77);
   // the fully open 87 cm door's edge lies 0.88 m from the south wall (as modeled); with the plan's
-  // 3.83 m wall that is 2.95 m from the kitchen end (a slack tape read 3.03 m)
+  // 3.86 m wall that is 2.98 m from the kitchen end (a slack tape read 3.03 m)
   const doorRest = 3.55 - 0.88;
   // outlets 22.5–32 cm up and the switch plate 98.5–121 cm up, both 20–48 cm from the wall end
   const devRight = west.length - 0.2, switchLeft = west.length - 0.28;
