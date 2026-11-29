@@ -29,6 +29,8 @@ jobs:
           VIEWER_BASE: /3d-model-anything/
           # personal captures (photos, LiDAR scan) are never deployed: disable Scan/Overlay
           VITE_SCAN: 'off'
+          # publish only the dark-oak TV-wall plan (the other rooms stay in the repo)
+          VITE_ROOMS: living-room-plan-dark
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
