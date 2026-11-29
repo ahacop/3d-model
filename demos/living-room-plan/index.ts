@@ -3,7 +3,7 @@ import { box, boxSpan, mesh, type V3 } from '../../packages/room-runtime/helpers
 import { textured } from '../../packages/room-runtime/materials';
 import type { BuiltRoom, RoomModule } from '../../packages/room-runtime/types';
 import { buildLivingRoom } from '../living-room';
-import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
+import { BEAM, ceilingAt, onWall, WALLS } from '../living-room/shell';
 
 /**
  * The living room with the planned BoConcept TV wall instead of today's media console,
@@ -24,7 +24,7 @@ import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
  *
  * Constraints on this wall (measured): the room door rests along the wall from the south corner
- * to z ≈ 2.72 when open (hinge 20 cm off the wall); outlet and phone jack at 22.5–32 cm and the
+ * to 3.03 m from the kitchen-end corner when open (owner's tape; the scan put it at 3.18); outlet and phone jack at 22.5–32 cm and the
  * light switch at 98.5–121 cm, all 20–48 cm from the kitchen end (covered, with cut-outs);
  * ceiling beam 2.41 m over z −0.56…−0.13; ceiling about 2.49 m beside it.
  */
@@ -230,7 +230,8 @@ function fitReport(tvTop: number) {
   const underBeam = za < BEAM.z1 && zb > BEAM.z0;
   const ceiling = Math.min(ceilingAt(za), ceilingAt(zb), underBeam ? BEAM.bottom : Infinity);
   const runStartZ = zAt(PLAN.runEnd - 1.92 - 0.77);
-  const doorRest = 3.55 - (DOOR.x1 - DOOR.x0); // the open door lies along the wall from the corner
+  // owner's tape (2026-11-29): the fully open door's edge is 3.03 m from the kitchen-end corner (u = 4.00)
+  const doorRest = zAt(west.length - 3.03);
   // outlets 22.5–32 cm up and the switch plate 98.5–121 cm up, both at u 3.52–3.80
   const outletsHidden = PLAN.runEnd >= 3.8 && PLAN.bottom <= 0.225 && PLAN.bottom + LUGANO_H >= 0.32;
   const tallBottom = PLAN.bottom + LUGANO_H + PLAN.gap;
