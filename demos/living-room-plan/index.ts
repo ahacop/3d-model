@@ -232,10 +232,11 @@ function fitReport(tvTop: number) {
   const runStartZ = zAt(PLAN.runEnd - 1.92 - 0.77);
   // owner's tape (2026-11-29): the fully open door's edge is 3.03 m from the kitchen-end corner (u = 4.00)
   const doorRest = zAt(west.length - 3.03);
-  // outlets 22.5–32 cm up and the switch plate 98.5–121 cm up, both at u 3.52–3.80
-  const outletsHidden = PLAN.runEnd >= 3.8 && PLAN.bottom <= 0.225 && PLAN.bottom + LUGANO_H >= 0.32;
+  // outlets 22.5–32 cm up and the switch plate 98.5–121 cm up, both 20–48 cm from the wall end
+  const devRight = west.length - 0.2, switchLeft = west.length - 0.28;
+  const outletsHidden = PLAN.runEnd >= devRight && PLAN.bottom <= 0.225 && PLAN.bottom + LUGANO_H >= 0.32;
   const tallBottom = PLAN.bottom + LUGANO_H + PLAN.gap;
-  const switchHidden = PLAN.runEnd >= 3.8 && tallLeft <= 3.72 && tallBottom <= 0.985 && tallBottom + TALL_H >= 1.21;
+  const switchHidden = PLAN.runEnd >= devRight && tallLeft <= switchLeft && tallBottom <= 0.985 && tallBottom + TALL_H >= 1.21;
   return { tallTop, ceiling, clearance: ceiling - tallTop, underBeam, doorGap: doorRest - runStartZ, outletsHidden, switchHidden, tvTop };
 }
 
