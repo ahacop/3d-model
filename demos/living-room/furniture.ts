@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { box, boxSpan, boxUV, cushion, cylinder, lathe, mesh, pillow, sphere, tube, type V3 } from '../../packages/room-runtime/helpers';
 import type { Mats } from './materials';
-import { ceilingAt, DINING_N_Z, EAST_X, KITCHEN_W_X, onWall, WALLS } from './shell';
+import { ceilingAt, DINING_N_Z, EAST_X, FACADE_Z, KITCHEN_W_X, onWall, WALLS } from './shell';
 import { dogPrint, harePrint, mountainPoster } from './textures';
 
 /**
@@ -436,10 +436,10 @@ function posterFrame(m: Mats, art: THREE.Texture | null) {
 function wallDecor(m: Mats, poster: THREE.Texture | null) {
   const out: [number, THREE.Object3D][] = [];
   const [, east, south, west] = WALLS;
-  // vintage ad poster over the sofa, between the pilasters (east wall u = z + 1.45)
-  out.push([1, onWall(posterFrame(m, poster), east, 1.35 + 1.45, 1.2 + 0.4025, 0.002)]);
-  // travel poster over the radiator, east wall (u = z + 1.45)
-  out.push([1, onWall(framed(0.5, 0.7, mountainPoster(), m.blackMetal, m), east, -0.95 + 1.45, 1.42, 0.005)]);
+  // vintage ad poster over the sofa, between the pilasters (east wall u = z − FACADE_Z)
+  out.push([1, onWall(posterFrame(m, poster), east, 1.35 - FACADE_Z, 1.2 + 0.4025, 0.002)]);
+  // travel poster over the radiator, east wall (u = z − FACADE_Z)
+  out.push([1, onWall(framed(0.5, 0.7, mountainPoster(), m.blackMetal, m), east, -0.95 - FACADE_Z, 1.42, 0.005)]);
   // dog print by the kitchen opening, west wall (u = 3.55 − z)
   out.push([3, onWall(framed(0.38, 0.5, dogPrint(), m.gilt, m), west, 3.55 + 0.2, 1.55, 0.005)]);
   // round mirror cluster over the south leg (mesh: x 0.84–1.39, y 1.5–1.85)

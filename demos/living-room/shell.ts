@@ -25,6 +25,12 @@ export const PARTITION_K_X = -1.225;
 export const KITCHEN_W_X = -3.23;
 /** Essen north wall face */
 export const DINING_N_Z = -3.43;
+/** Room face of the terrace glazing (plan: framed line z −1.55…−1.40; scan −1.45) */
+export const FACADE_Z = -1.4;
+/** Essen's terrace-side glazing, room face (plan: framed line 21 cm deep, x −0.40…−0.19) */
+export const TERRACE_W_X = -0.4;
+/** Kochen door from the Diele (plan: 80 cm opening, hinged on the east jamb, opens into Kochen) */
+export const KITCHEN_DOOR = { x0: -2.3, x1: -1.5 };
 /** The ceiling rises toward the south: 2.30 m at the dining window, 2.69 m at the south wall. */
 export const ceilingAt = (z: number) => 2.49 + 0.055 * z;
 export const CEILING_MAX = ceilingAt(3.55);
@@ -33,8 +39,8 @@ export const BEAM = { z0: -0.56, z1: -0.13, bottom: 2.41 };
 
 /** Interior floor outline (x, z), counter-clockwise seen from above */
 export const POLYGON: [number, number][] = [
-  [EAST_X, -1.45], [EAST_X, 3.55], [-1.06, 3.55], [-1.06, WEST_END_Z], [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 0.46],
-  [KITCHEN_W_X, 0.46], [KITCHEN_W_X, DINING_N_Z], [-0.35, DINING_N_Z], [-0.35, -1.45],
+  [EAST_X, FACADE_Z], [EAST_X, 3.55], [-1.06, 3.55], [-1.06, WEST_END_Z], [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 3.55],
+  [KITCHEN_W_X, 3.55], [KITCHEN_W_X, DINING_N_Z], [TERRACE_W_X, DINING_N_Z], [TERRACE_W_X, FACADE_Z],
 ];
 
 export function insideRoom(x: number, z: number) {
@@ -59,16 +65,15 @@ function wall(name: string, a: [number, number], b: [number, number], extra: Par
 }
 
 /** Window glazing: French windows (north facade) span x −0.26…3.06, glass 0.17 m behind the wall face */
-export const FACADE_Z = -1.45;
-export const STEP = { z0: -1.63, z1: -1.3, h: 0.14 };
+export const STEP = { z0: -1.58, z1: -1.25, h: 0.14 }; // moves with the facade
 export const WINDOW = { x0: -0.26, x1: 3.06, top: 2.2 };
 export const DINING_WINDOW = { x0: -1.64, x1: -0.8, sill: 1.0, head: 2.2 }; // x from the floor plan
 export const DOOR = { x0: -0.77, x1: 0.03, h: 2.1 }; // x from the floor plan (80 cm opening)
 
 export const WALLS: WallDef[] = [
-  wall('facade', [-0.35, FACADE_Z], [EAST_X, FACADE_Z], {
+  wall('facade', [TERRACE_W_X, FACADE_Z], [EAST_X, FACADE_Z], {
     thickness: 0.3, ext: [0, 0.3], // inside corner at the dining glazing: no overlap
-    openings: [{ kind: 'rect', u0: WINDOW.x0 + 0.35, u1: WINDOW.x1 + 0.35, v0: 0, v1: WINDOW.top }],
+    openings: [{ kind: 'rect', u0: WINDOW.x0 - TERRACE_W_X, u1: WINDOW.x1 - TERRACE_W_X, v0: 0, v1: WINDOW.top }],
   }),
   wall('east', [EAST_X, FACADE_Z], [EAST_X, 3.55]),
   wall('south', [EAST_X, 3.55], [-1.06, 3.55], {
@@ -77,17 +82,21 @@ export const WALLS: WallDef[] = [
   // west wall 3.86 m, from the floor plan; the scan made it 4.00 m and a slack tape (303 cm, door
   // edge to wall end) suggested 3.91 m
   wall('west', [-1.06, 3.55], [-1.06, WEST_END_Z], { thickness: -1.06 - PARTITION_K_X, ext: [0.3, 0] }),
-  wall('kitchen-east', [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 0.46], { thickness: -1.06 - PARTITION_K_X, ext: [0, 0.3] }),
-  wall('kitchen-south', [PARTITION_K_X, 0.46], [KITCHEN_W_X, 0.46], { ext: [0, 0.3] }), // no overlap through the thin west wall
-  wall('dining-west', [KITCHEN_W_X, 0.46], [KITCHEN_W_X, DINING_N_Z]),
-  wall('dining-north', [KITCHEN_W_X, DINING_N_Z], [-0.35, DINING_N_Z], {
+  wall('kitchen-east', [PARTITION_K_X, WEST_END_Z], [PARTITION_K_X, 3.55], { thickness: -1.06 - PARTITION_K_X, ext: [0, 0.3] }),
+  // Kochen runs south to the Diele wall (floor plan; the scan stopped at z 0.46), door from the Diele
+  wall('kitchen-south', [PARTITION_K_X, 3.55], [KITCHEN_W_X, 3.55], {
+    ext: [0, 0.3], // no overlap through the thin west wall
+    openings: [{ kind: 'rect', u0: PARTITION_K_X - KITCHEN_DOOR.x1, u1: PARTITION_K_X - KITCHEN_DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
+  }),
+  wall('dining-west', [KITCHEN_W_X, 3.55], [KITCHEN_W_X, DINING_N_Z]),
+  wall('dining-north', [KITCHEN_W_X, DINING_N_Z], [TERRACE_W_X, DINING_N_Z], {
     thickness: 0.35,
     openings: [{ kind: 'rect', u0: DINING_WINDOW.x0 - KITCHEN_W_X, u1: DINING_WINDOW.x1 - KITCHEN_W_X, v0: DINING_WINDOW.sill, v1: DINING_WINDOW.head }],
   }),
   // glazed onto the recessed terrace (mesh shows no wall surface here, only frames)
-  wall('dining-east', [-0.35, DINING_N_Z], [-0.35, FACADE_Z], {
+  wall('dining-east', [TERRACE_W_X, DINING_N_Z], [TERRACE_W_X, FACADE_Z], {
     thickness: 0.3, ext: [0.3, 0],
-    openings: [{ kind: 'rect', u0: 0.12, u1: 2.0, v0: 0, v1: WINDOW.top }],
+    openings: [{ kind: 'rect', u0: 0.05, u1: FACADE_Z - DINING_N_Z - 0.05, v0: 0, v1: WINDOW.top }],
   }),
 ];
 
@@ -158,10 +167,10 @@ function glazing(m: Mats, w: WallDef, sashes: [number, number][], bottom: number
 /** Marble step inside the glazing, along the facade and the dining wing's terrace side (photos 18, 156, 159) */
 function windowStep(m: Mats) {
   const g = new THREE.Group();
-  g.add(boxSpan([-0.35, 0, STEP.z0], [EAST_X, STEP.h, STEP.z1], m.stepStone));
-  g.add(boxSpan([-0.35, 0, STEP.z1], [EAST_X, 0.05, STEP.z1 + 0.012], m.skirting));
-  g.add(boxSpan([-0.67, 0, DINING_N_Z], [-0.2, STEP.h, STEP.z1], m.stepStone));
-  g.add(boxSpan([-0.682, 0, DINING_N_Z], [-0.67, 0.05, STEP.z1], m.skirting));
+  g.add(boxSpan([TERRACE_W_X, 0, STEP.z0], [EAST_X, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([TERRACE_W_X, 0, STEP.z1], [EAST_X, 0.05, STEP.z1 + 0.012], m.skirting));
+  g.add(boxSpan([TERRACE_W_X - 0.32, 0, DINING_N_Z], [TERRACE_W_X + 0.15, STEP.h, STEP.z1], m.stepStone));
+  g.add(boxSpan([TERRACE_W_X - 0.332, 0, DINING_N_Z], [TERRACE_W_X - 0.32, 0.05, STEP.z1], m.skirting));
   return g;
 }
 
@@ -275,6 +284,24 @@ function doorLeaf(m: Mats) {
   return door;
 }
 
+/** Kochen's door to the Diele, shown closed (six panels like the living-room door), set in the opening */
+function kitchenDoor(m: Mats) {
+  const g = new THREE.Group();
+  g.name = 'kitchen-door';
+  const w = KITCHEN_DOOR.x1 - KITCHEN_DOOR.x0, h = DOOR.h - 0.01, t = 0.04;
+  g.add(box([w, h, t], [KITCHEN_DOOR.x0 + w / 2, h / 2, 3.55 + 0.03], m.doorPaint));
+  const rows = [[0.12, 0.85], [0.95, 1.55], [1.65, 1.98]];
+  for (const [y0, y1] of rows) for (const c of [0, 1]) {
+    const pw = (w - 0.27) / 2;
+    const x0 = KITCHEN_DOOR.x0 + 0.1 + c * (pw + 0.07);
+    g.add(box([pw, y1 - y0, 0.012], [x0 + pw / 2, (y0 + y1) / 2, 3.55 + 0.03 - t / 2 - 0.006], m.doorPaint));
+  }
+  // handle on the kitchen side, on the free (west) edge
+  g.add(box([0.03, 0.2, 0.01], [KITCHEN_DOOR.x0 + 0.07, 1.02, 3.55 + 0.03 - t / 2 - 0.005], m.brass));
+  g.add(box([0.12, 0.02, 0.02], [KITCHEN_DOOR.x0 + 0.1, 1.05, 3.55 + 0.03 - t / 2 - 0.02], m.brass));
+  return g;
+}
+
 /** Hallway seen through the open door: oak floor, kilim runner, white walls (photos 14, 24) */
 function hallway(m: Mats) {
   const g = new THREE.Group();
@@ -292,7 +319,7 @@ function hallway(m: Mats) {
 function terrace(m: Mats) {
   const g = new THREE.Group();
   g.name = 'terrace';
-  g.add(boxSpan([-0.35, -0.02, -4.3], [4.2, 0.1, FACADE_Z - 0.3], m.terraceTile));
+  g.add(boxSpan([TERRACE_W_X, -0.02, -4.3], [4.2, 0.1, FACADE_Z - 0.3], m.terraceTile));
   // glass/steel railing and a privacy screen
   for (let x = -0.3; x <= 4.2; x += 1.1) g.add(box([0.04, 1.0, 0.04], [x, 0.6, -4.25], m.iron));
   g.add(boxSpan([-0.35, 1.08, -4.28], [4.2, 1.12, -4.22], m.iron));
@@ -336,6 +363,10 @@ export function buildShell(m: Mats) {
   const south = walls[2];
   south.group.remove(south.group.children[south.group.children.length - 1]);
   south.group.add(skirting(south.def, m, 0, EAST_X - DOOR.x1 - 0.09), skirting(south.def, m, EAST_X - DOOR.x0 + 0.09, south.def.length));
+  const kSouth = walls[5];
+  kSouth.group.remove(kSouth.group.children[kSouth.group.children.length - 1]);
+  const [ku0, ku1] = [PARTITION_K_X - KITCHEN_DOOR.x1, PARTITION_K_X - KITCHEN_DOOR.x0];
+  kSouth.group.add(skirting(kSouth.def, m, 0, ku0 - 0.09), skirting(kSouth.def, m, ku1 + 0.09, kSouth.def.length), kitchenDoor(m));
 
   const floor = new THREE.Group();
   floor.name = 'floor';
@@ -347,7 +378,7 @@ export function buildShell(m: Mats) {
   tiles.castShadow = false;
   floor.add(tiles);
   // floor continues under the facade into the window reveal
-  floor.add(boxSpan([-0.35, -0.02, FACADE_Z - 0.3], [EAST_X, 0, FACADE_Z], m.floor));
+  floor.add(boxSpan([TERRACE_W_X, -0.02, FACADE_Z - 0.3], [EAST_X, 0, FACADE_Z], m.floor));
 
   const ceiling = new THREE.Group();
   ceiling.name = 'ceiling';
@@ -356,7 +387,7 @@ export function buildShell(m: Mats) {
   ceiling.add(plane);
   // window head soffit along the facade, continuing as a header over the dining opening (photos 18, 111, 135)
   const soffit = new THREE.Group();
-  soffit.add(boxSpan([-1.06, 2.2, -1.62], [EAST_X, ceilingAt(-1.3) + 0.02, -1.3], m.ceiling));
+  soffit.add(boxSpan([-1.06, 2.2, FACADE_Z - 0.17], [EAST_X, ceilingAt(FACADE_Z + 0.15) + 0.02, FACADE_Z + 0.15], m.ceiling));
   ceiling.add(soffit, backdrop(m));
   // ceiling beam across the room at the kitchen end of the TV wall: underside 2.41 m (owner's tape;
   // mesh 2.40), against 2.50 m beside it. Mesh: z −0.56…−0.13, from the TV-wall line to the east wall.
@@ -368,8 +399,8 @@ export function buildShell(m: Mats) {
   extras.name = 'architecture';
   extras.add(windowStep(m), diningWindow(m));
   // facade: balcony door, fixed pier, triple window; dining side: two leaves and a fixed light
-  walls[0].group.add(glazing(m, WALLS[0], [[0.16, 0.87], [1.01, 1.81], [1.81, 2.61], [2.61, 3.34]], STEP.h, WINDOW.top, 'facade-windows'));
-  walls[8].group.add(glazing(m, WALLS[8], [[0.19, 0.95], [0.95, 1.93]], STEP.h, WINDOW.top, 'terrace-door'));
+  walls[0].group.add(glazing(m, WALLS[0], ([[0.16, 0.87], [1.01, 1.81], [1.81, 2.61], [2.61, 3.34]] as [number, number][]).map(([a, b]): [number, number] => [a - 0.35 - TERRACE_W_X, b - 0.35 - TERRACE_W_X]), STEP.h, WINDOW.top, 'facade-windows'));
+  walls[8].group.add(glazing(m, WALLS[8], [[0.12, FACADE_Z - DINING_N_Z - 0.83], [FACADE_Z - DINING_N_Z - 0.83, FACADE_Z - DINING_N_Z - 0.12]], STEP.h, WINDOW.top, 'terrace-door'));
   // outside views hide with the wall they are seen through (dollhouse cutaway)
   walls[0].group.add(terrace(m));
   walls[2].group.add(hallway(m));
