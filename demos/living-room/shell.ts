@@ -17,7 +17,7 @@ export const BEAM = { z0: -0.56, z1: -0.13, bottom: 2.41 };
 
 /** Interior floor outline (x, z), counter-clockwise seen from above */
 export const POLYGON: [number, number][] = [
-  [3.24, -1.45], [3.24, 3.55], [-1.06, 3.55], [-1.06, -0.362], [-1.18, -0.362], [-1.18, 0.46],
+  [3.24, -1.45], [3.24, 3.55], [-1.06, 3.55], [-1.06, -0.28], [-1.18, -0.28], [-1.18, 0.46],
   [-3.18, 0.46], [-3.18, -3.57], [-0.35, -3.57], [-0.35, -1.45],
 ];
 
@@ -58,10 +58,10 @@ export const WALLS: WallDef[] = [
   wall('south', [3.24, 3.55], [-1.06, 3.55], {
     openings: [{ kind: 'rect', u0: 3.24 - DOOR.x1, u1: 3.24 - DOOR.x0, v0: 0, v1: DOOR.h, casing: true }],
   }),
-  // west wall 3.912 m: the open door's edge is 3.03 m from its kitchen-end edge (owner's tape,
-  // 2026-11-29); the scan made it 4.00 m
-  wall('west', [-1.06, 3.55], [-1.06, -0.362], { thickness: 0.12, ext: [0.3, 0] }),
-  wall('kitchen-east', [-1.18, -0.362], [-1.18, 0.46], { thickness: 0.12, ext: [0, 0.3] }),
+  // west wall 3.83 m, from the architect's floor plan (Wohnen 4.25 m wide for scale); the scan
+  // made it 4.00 m and a slack tape (303 cm, door edge to wall end) suggested 3.91 m
+  wall('west', [-1.06, 3.55], [-1.06, -0.28], { thickness: 0.12, ext: [0.3, 0] }),
+  wall('kitchen-east', [-1.18, -0.28], [-1.18, 0.46], { thickness: 0.12, ext: [0, 0.3] }),
   wall('kitchen-south', [-1.18, 0.46], [-3.18, 0.46], { ext: [0, 0.3] }), // no overlap through the thin west wall
   wall('dining-west', [-3.18, 0.46], [-3.18, -3.57]),
   wall('dining-north', [-3.18, -3.57], [-0.35, -3.57], {
