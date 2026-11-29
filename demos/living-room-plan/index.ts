@@ -13,12 +13,14 @@ import { BEAM, ceilingAt, DOOR, onWall, WALLS } from '../living-room/shell';
  *
  * Catalogue sizes (BoConcept print spec pages; LG UK/CA spec pages):
  *   Lugano 192 wall cabinet, flip-up doors   192 × 38.5 × 35.5 cm   (380AH00)
- *   Lugano 77 wall cabinet                    77 × 38.5 × 35.5 cm   (380AE00)
+ *   Lugano 77 wall cabinet, drop-down door    77 × 38.5 × 35.5 cm   (380AE00)
  *   Lugano vertical wall cabinet            38.5 × 154 × 35.5 cm    (3802600)
  *   Como wall system 1120                   51.5 × 154 × 22 cm      (3401120, 0008 matt ash grey)
  *   Lugano finish: natural (light) oak veneer, or dark oak (0702) in the dark-oak room; Como matt ash grey
- *   LG OLED65C22LB                         144.1 × 82.6 × 4.5 cm, VESA 300 × 200
- * Not published, so modeled as a best guess: the Como's divider pattern, the Lugano door split
+ *   LG OLED65C22LB                         144.1 × 82.6 × 4.5 cm, VESA 300 × 200; 88 cm tall on its 47 × 23 cm stand
+ * All outer sizes re-checked against boconcept.com/en-gb and lg.com (OLED65C2) on 2026-11-29.
+ * The Como's shelves and dividers are traced from BoConcept's product image (±1 cm).
+ * Not published, so modeled as a best guess: the Lugano door split
  * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
  *
  * Constraints on this wall (measured): the room door rests along the wall from the south corner
@@ -98,8 +100,10 @@ function materials(finish: Finish) {
     // Lugano oak veneer, matt lacquered (finish chosen per plan room)
     oak: gradedOak(f.veneer, f.tint, f.roughness),
     oakShadow: gradedOak(f.veneer, f.shadow, f.roughness + 0.08),
-    tvFrame: new THREE.MeshStandardMaterial({ color: '#4a4b4e', roughness: 0.35, metalness: 0.7 }),
-    tvBack: new THREE.MeshStandardMaterial({ color: '#3a3b3e', roughness: 0.6, metalness: 0.2 }),
+    // silver edges, stand and back (brushed aluminium look); black bezel around the screen
+    tvFrame: new THREE.MeshStandardMaterial({ color: '#c4c6c9', roughness: 0.3, metalness: 0.85 }),
+    tvBack: new THREE.MeshStandardMaterial({ color: '#b3b5b8', roughness: 0.45, metalness: 0.6 }),
+    tvBezel: new THREE.MeshStandardMaterial({ color: '#111214', roughness: 0.4, metalness: 0.3 }),
     tvGlass: new THREE.MeshPhysicalMaterial({ color: '#08090b', roughness: 0.08, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.06 }),
     bookA: new THREE.MeshStandardMaterial({ color: '#e9e4d8', roughness: 0.8 }),
     bookB: new THREE.MeshStandardMaterial({ color: '#2d3a4a', roughness: 0.8 }),
@@ -139,25 +143,35 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
 }
 
 /**
- * Como wall system 1120: open, geometric shelving 51.5 × 154 × 22, no back. The real divider
- * layout is not published; this is a plausible asymmetric grid on the 154 cm / 25.7 cm module.
+ * Como wall system 1120: 51.5 × 154 × 22 cm, matt ash grey. Traced from BoConcept's straight-on
+ * product image (scaled to the published 51.5 × 154, so ±1 cm): a back panel, full-width shelves
+ * with open ends (no side walls), no top board (the top dividers run up to the top edge), and
+ * 2–3 vertical dividers per compartment in a pattern that repeats.
  */
 function como(m: PlanMats) {
   const g = new THREE.Group();
   g.name = 'como-1120';
-  const W = 0.515, H = TALL_H, D = 0.22, T = 0.016;
-  g.add(boxSpan([0, 0, 0], [W, T, D], m.ash), boxSpan([0, H - T, 0], [W, H, D], m.ash));
-  g.add(boxSpan([0, 0, 0], [T, H, D], m.ash), boxSpan([W - T, 0, 0], [W, H, D], m.ash));
-  const rows = 6, rh = (H - T) / rows;
-  // divider position per row (fraction of the width), alternating to read as "geometric"
-  const split = [0.62, 0.35, 0.7, 0.42, 0.6, 0.33];
-  for (let r = 0; r < rows; r++) {
-    const y0 = T + r * rh;
-    if (r > 0) g.add(boxSpan([T, y0 - T, 0], [W - T, y0, D], m.ash));
-    const xs = T + split[r] * (W - 2 * T);
-    g.add(boxSpan([xs - T / 2, y0, 0], [xs + T / 2, y0 + rh - T, D], m.ash));
-  }
-  // a few books and a plant, as in the reference picture
+  const W = 0.515, H = TALL_H, D = 0.22, T = 0.013, BACK = 0.008;
+  // back panel, a hair narrower than the shelves
+  g.add(boxSpan([0.004, 0, 0], [W - 0.004, H, BACK], m.ash));
+  // shelf centres from the floor of the unit (the lowest one is the bottom board)
+  const shelves = [T / 2, 0.335, 0.595, 0.755, 1.045, 1.37];
+  for (const y of shelves) g.add(boxSpan([0, y - T / 2, 0], [W, y + T / 2, D], m.ash));
+  // divider centres (from the left edge) for each compartment, bottom to top
+  const dividers = [
+    [0.095, 0.353],
+    [0.192, 0.385, 0.451],
+    [0.095, 0.418],
+    [0.064, 0.386],
+    [0.095, 0.353],
+    [0.192, 0.385, 0.451],
+  ];
+  const tops = [...shelves.slice(1).map((y) => y - T / 2), H];
+  dividers.forEach((xs, r) => {
+    const y0 = shelves[r] + T / 2, y1 = tops[r];
+    for (const x of xs) g.add(boxSpan([x - T / 2, y0, BACK], [x + T / 2, y1, D], m.ash));
+  });
+  // a few books and a plant
   const books = (x0: number, y0: number, n: number) => {
     let x = x0;
     for (let i = 0; i < n; i++) {
@@ -166,12 +180,13 @@ function como(m: PlanMats) {
       x += bw + 0.002;
     }
   };
-  books(T + 0.01, T + 4 * rh, 7);
-  books(W * 0.45, T + 1 * rh, 6);
+  books(0.11, shelves[4] + T / 2, 7); // 31 cm compartment, between the 9.5 and 35.3 cm dividers
+  books(0.11, shelves[0] + T / 2, 6); // bottom compartment
+  const potY = shelves[3] + T / 2; // 28 cm compartment, between the 6.4 and 38.6 cm dividers
   const pot = mesh(new THREE.CylinderGeometry(0.06, 0.045, 0.1, 20), m.pot);
-  pot.position.set(W * 0.75, T + 3 * rh + 0.05, 0.11);
+  pot.position.set(0.225, potY + 0.05, 0.11);
   const leaves = mesh(new THREE.IcosahedronGeometry(0.075, 1), m.leaf);
-  leaves.position.set(W * 0.75, T + 3 * rh + 0.16, 0.11);
+  leaves.position.set(0.225, potY + 0.16, 0.11);
   g.add(pot, leaves);
   return g;
 }
@@ -189,6 +204,11 @@ function lgC2(m: PlanMats) {
   // rear housing (electronics), lower ~60% of the back, inset from the sides
   g.add(boxSpan([-W / 2 + 0.12, LIFT + 0.05, back], [W / 2 - 0.12, LIFT + H * 0.62, back + DEPTH - PANEL], m.tvBack));
   g.add(boxSpan([-W / 2, LIFT, back + DEPTH - PANEL], [W / 2, LIFT + H, back + DEPTH], m.tvFrame));
+  // black bezel across the whole front (the silver only shows on the edges, back and stand)
+  const bezel = mesh(new THREE.PlaneGeometry(W, H), m.tvBezel);
+  bezel.position.set(0, LIFT + H / 2, back + DEPTH + 0.0002);
+  bezel.castShadow = false;
+  g.add(bezel);
   // glass: borders about 6 mm at the sides and top, slightly more at the bottom
   const glass = mesh(new THREE.PlaneGeometry(W - 0.012, H - 0.016), m.tvGlass);
   glass.position.set(0, LIFT + H / 2 + 0.002, back + DEPTH + 0.0005);
