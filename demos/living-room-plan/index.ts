@@ -12,7 +12,8 @@ import { BEAM, ceilingAt, onWall, WALLS } from '../living-room/shell';
  * viewer's right when facing the wall), y up, z out of the wall.
  *
  * Catalogue sizes (BoConcept print spec pages; LG UK/CA spec pages):
- *   Lugano 192 wall cabinet, drop-down doors 192 × 38.5 × 35.5 cm   (380AH00 is listed flip-up; ordered drop-down)
+ *   Lugano 192 wall cabinet, drop-down doors 192 × 38.5 × 35.5 cm   (quote os-336647-2: carcass 2160, 192 × 38.5 × 33.5,
+ *                                                                    plus drop-down doors 8830 75.5 × 37 × 2 left and 8840 114 × 37 × 2 right)
  *   Lugano 77 wall cabinet, drop-down door    77 × 38.5 × 35.5 cm   (380AE00)
  *   Lugano vertical wall cabinet            38.5 × 154 × 35.5 cm    (3802600)
  *   Como wall system 1120                   51.5 × 154 × 22 cm      (3401120, 0008 matt ash grey)
@@ -20,8 +21,10 @@ import { BEAM, ceilingAt, onWall, WALLS } from '../living-room/shell';
  *   LG OLED65C22LB                         144.1 × 82.6 × 4.5 cm, VESA 300 × 200; 88 cm tall on its 47 × 23 cm stand
  * All outer sizes re-checked against boconcept.com/en-gb and lg.com (OLED65C2) on 2026-11-29.
  * The Como's shelves and dividers are traced from BoConcept's product image (±1 cm).
- * Not published, so modeled as a best guess: the Lugano door split
- * (two flaps on the 192, one on the 77, one side-hung door on the vertical), panel thickness.
+ * The 192's door split (75.5 left, 114 right) is from the BoConcept quote of 2026-11-30.
+ * Not published, so modeled as a best guess: one flap on the 77, one side-hung door on the vertical, panel thickness;
+ * the grey interiors, the 192's divider at the door seam and the vertical's four shelves are read off BoConcept's render.
+ * Click a Lugano to open or shut its doors; `?doors=open` starts them all open.
  *
  * Constraints on this wall (measured): the room door rests along the wall from the south corner
  * to 2.98 m from the kitchen-end edge when open (wall length 3.86 m from the floor plan); outlet and phone jack at 22.5–32 cm and the
@@ -100,6 +103,8 @@ function materials(finish: Finish) {
     // Lugano oak veneer, matt lacquered (finish chosen per plan room)
     oak: gradedOak(f.veneer, f.tint, f.roughness),
     oakShadow: gradedOak(f.veneer, f.shadow, f.roughness + 0.08),
+    // light grey interior lining, as in BoConcept's render
+    interior: new THREE.MeshStandardMaterial({ color: '#c4c4c0', roughness: 0.7 }),
     // silver edges, stand and back (brushed aluminium look); black bezel around the screen
     tvFrame: new THREE.MeshStandardMaterial({ color: '#c4c6c9', roughness: 0.3, metalness: 0.85 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#b3b5b8', roughness: 0.45, metalness: 0.6 }),
@@ -114,17 +119,40 @@ function materials(finish: Finish) {
 }
 type PlanMats = ReturnType<typeof materials>;
 
-/** Wall-hung Lugano: carcass plus bevelled fronts; `fronts` are widths left → right */
-function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMats, vertical = false) {
+/**
+ * Wall-hung Lugano: carcass plus bevelled fronts; `fronts` are widths left → right. Inside it is
+ * lined light grey (as in BoConcept's render), with a divider behind each door seam on the
+ * horizontals and `shelves` evenly spaced shelves in the vertical. The fronts hang on hinges:
+ * drop-down flaps hinge on their bottom edge, the vertical's door on its left edge. Clicking the
+ * cabinet in the viewer swings them open or shut (see `hinged`).
+ */
+function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMats, vertical = false, shelves = 0) {
   const g = new THREE.Group();
   g.name = name;
-  const T = 0.019, F = 0.019, reveal = 0.003;
+  const T = 0.019, F = 0.019, reveal = 0.003, L = 0.001;
   // carcass: top, bottom, sides, back (the fronts close the box)
   const d = LUGANO_D - F;
   g.add(boxSpan([0, 0, 0], [w, T, d], m.oak), boxSpan([0, h - T, 0], [w, h, d], m.oak));
   g.add(boxSpan([0, 0, 0], [T, h, d], m.oak), boxSpan([w - T, 0, 0], [w, h, d], m.oak));
   g.add(boxSpan([T, T, 0], [w - T, h - T, 0.008], m.oakShadow));
-  // fronts with a hairline reveal between them
+  // grey lining, set back 2 mm so the oak board edges still frame the opening
+  const front = d - 0.002;
+  g.add(boxSpan([T, T, 0.008], [w - T, T + L, front], m.interior), boxSpan([T, h - T - L, 0.008], [w - T, h - T, front], m.interior));
+  g.add(boxSpan([T, T, 0.008], [T + L, h - T, front], m.interior), boxSpan([w - T - L, T, 0.008], [w - T, h - T, front], m.interior));
+  g.add(boxSpan([T, T, 0.008], [w - T, h - T, 0.008 + L], m.interior));
+  if (!vertical) {
+    let seam = 0;
+    for (const fw of fronts.slice(0, -1)) {
+      seam += fw;
+      g.add(boxSpan([seam - T / 2, T, 0.008], [seam + T / 2, h - T, front], m.interior));
+    }
+  }
+  for (let i = 1; i <= shelves; i++) {
+    const y = T + (h - 2 * T) * i / (shelves + 1);
+    g.add(boxSpan([T, y - T / 2, 0.008], [w - T, y + T / 2, front], m.interior));
+  }
+  // fronts with a hairline reveal between them, each on its hinge
+  const hinges: Hinge[] = [];
   let x = 0;
   for (const fw of fronts) {
     const f = bevelSlab(fw - reveal, h - reveal, F, 0.004, m.oak);
@@ -133,13 +161,59 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
       const uv = f.geometry.getAttribute('uv');
       for (let i = 0; i < uv.count; i++) { const u = uv.getX(i); uv.setXY(i, uv.getY(i), u); }
     }
-    f.position.set(x + fw / 2, h / 2, d);
-    g.add(f);
+    const pivot = new THREE.Group();
+    pivot.name = `${name}-door`;
+    if (vertical) {
+      // side-hung on the left edge, swinging out toward the room (stops at 90°, clear of the Como)
+      pivot.position.set(x + reveal / 2, h / 2, d);
+      f.position.set((fw - reveal) / 2, 0, 0);
+      hinges.push({ pivot, axis: 'y', open: -Math.PI / 2 });
+    } else {
+      // drop-down flap hinged on its bottom edge, resting just past horizontal
+      pivot.position.set(x + fw / 2, reveal / 2, d);
+      f.position.set(0, (h - reveal) / 2, 0);
+      hinges.push({ pivot, axis: 'x', open: Math.PI * 0.52 });
+    }
+    pivot.add(f);
+    g.add(pivot);
     x += fw;
   }
   // handle-less: the bevel is the grip; a faint shadow line where the flap meets the carcass
   if (!vertical) g.add(box([w - 0.01, 0.002, 0.002], [w / 2, h - 0.004, LUGANO_D - 0.001], m.oakShadow));
+  hinged(g, hinges);
   return g;
+}
+
+type Hinge = { pivot: THREE.Object3D; axis: 'x' | 'y'; open: number };
+/** `?doors=open` starts every Lugano with its doors open (like BoConcept's render) */
+const DOORS_OPEN = query.get('doors') === 'open';
+
+/**
+ * Makes a cabinet clickable in the viewer: its meshes stay out of the static batching
+ * (`noMerge`) and `userData.onClick` eases the doors open or shut over 0.45 s.
+ */
+function hinged(cabinet: THREE.Object3D, hinges: Hinge[]) {
+  let t = DOORS_OPEN ? 1 : 0, target = t, frame = 0;
+  const pose = () => {
+    const e = t * t * (3 - 2 * t);
+    for (const h of hinges) h.pivot.rotation[h.axis] = h.open * e;
+  };
+  pose();
+  cabinet.userData.noMerge = true;
+  cabinet.userData.onClick = ({ redraw }: { redraw: () => void }) => {
+    target = target ? 0 : 1;
+    cancelAnimationFrame(frame);
+    let last = performance.now();
+    const step = (now: number) => {
+      const dt = (now - last) / 1000;
+      last = now;
+      t = target ? Math.min(1, t + dt / 0.45) : Math.max(0, t - dt / 0.45);
+      pose();
+      redraw();
+      if (t !== target) frame = requestAnimationFrame(step);
+    };
+    frame = requestAnimationFrame(step);
+  };
 }
 
 /**
@@ -256,12 +330,14 @@ async function buildPlan(finish: Finish): Promise<BuiltRoom> {
   const plan = new THREE.Group();
   plan.name = 'tv-wall-plan';
   const u77 = PLAN.runEnd - 0.77, u192 = u77 - 1.92;
-  const l192 = lugano('lugano-192', 1.92, LUGANO_H, [0.96, 0.96], m);
+  // quoted doors are 75.5 and 114 wide; the 2.5 cm left over in the 192 goes to the reveals, split evenly
+  const l192 = lugano('lugano-192', 1.92, LUGANO_H, [0.7675, 1.1525], m);
   l192.position.set(u192, PLAN.bottom, 0);
   const l77 = lugano('lugano-77', 0.77, LUGANO_H, [0.77], m);
   l77.position.set(u77, PLAN.bottom, 0);
   const tallY = PLAN.bottom + LUGANO_H + PLAN.gap;
-  const vert = lugano('lugano-vertical', 0.385, TALL_H, [0.385], m, true);
+  // shelf count read off BoConcept's render (five equal compartments)
+  const vert = lugano('lugano-vertical', 0.385, TALL_H, [0.385], m, true, 4);
   vert.position.set(PLAN.runEnd - 0.385, tallY, 0);
   const shelf = como(m);
   shelf.position.set(PLAN.runEnd - 0.385 - 0.515, tallY, 0);
