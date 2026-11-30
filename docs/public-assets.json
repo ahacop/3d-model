@@ -1,10 +1,12 @@
 {
+  "data/demos/hallway/room.json": "bf2b126fe1899fbb15d06b06d4b19de03b9eda86bf48e38c97d35334fdcb75ce",
   "data/demos/living-room/room.json": "d66b95d47786cfe6ecc2331066847569a745ae4c2eca448d1cfa9765accbc3c1",
   "data/demos/office-latest/alignment.json": "262941d9e564c7f3d74ceb56c89b7de1d2f4f62ccf3e8f2e3c09997599aa2fbb",
   "data/demos/office-latest/scan.json": "909f781c256690cc2be89f54bc43dc2fd5e1175ba71c2edb212dee37f002ea22",
   "data/demos/office-v2/scan.json": "6d34904fe4d434f1aa93a2890ad265c62e4b935052571e0e6ec5f9800995ed7a",
   "data/demos/office-v4/alignment.json": "3e6829a9aa0c7a9d5f80f586940788bf5acc68eff9f1db1273fc71475b6b1709",
   "data/demos/office-v4/scan.json": "12d1f2c8c6ff7a9b3e8bee674e57aa77794f51e5e568c56d9e1bd0baf29b88b3",
+  "data/floor-plan.jpeg": "256e1a41fb1836d3862e5353a96613f5a1f4f9e6e4fdba665d6fd775b4887125",
   "data/web-assets/models/office-v2/desk-gear/drill.glb": "8699ad9c63bb852674105bd1404d075843886b61e394f79e0c54ccc3ed28aaf1",
   "data/web-assets/models/office-v2/green-screen/cloth.bin": "490ca26522641bc89687d14420f23e76850b4d54d31115663024fbed4d3360cb",
   "data/web-assets/office-v4/desk/braided-sleeve.jpg": "ad1a2050d6e3faed6ff5bf7cdffb6455d19e19e6c6d75b79e6ec326de36d187d",
@@ -52,6 +54,8 @@
   "data/web-assets/office-v4/textures/softbox-nylon-color.jpg": "41e1be8788ff514b5034f7ff10684f67b8be17d1ee99ecbe60cd5f5054c7eece",
   "data/web-assets/office-v4/textures/softbox-nylon-normal.png": "59283ea403d5afb5c267742ede543f8250059255d281ef44caa017e8e013b11d",
   "data/web-assets/office-v4/textures/window-view.jpg": "25a141b78ffa7f03a3679fcf4839caaf4d24c5c978172e2025f689edc3d07f64",
+  "data/web-assets/privacy.html": "ace6dcc3f9f64716396d1a65d7198a37097bec851e76738e11f2f0c3cb2175e4",
+  "data/web-assets/support.html": "9a342f0baf34b45d27442371b9fc35db3ddb3ad41a2bedc82b04be97f2ad5c8c",
   "data/web-assets/textures/carpet_diff.jpg": "0b59aa5ffce334ae7cf5818c03e2ad6e3bcec65bb89e918b95ef4e2cafd7029d",
   "data/web-assets/textures/carpet_nor.jpg": "9e5339aaaf8e2f8362c88d5b4832f2877914bfcfbc6f76fc4b965de9f0b3b5ca",
   "data/web-assets/textures/carpet_rough.jpg": "b9101c8f19ec0360986cf840e88023a32c66b4f700b59fe4857202dd5bd1a64a",
@@ -210,7 +214,5 @@
   "data/web-assets/textures/woodfloor_rough.jpg": "bd359bac281804074285d02f2858ff6af1617815f146836b81021516b491e8bb",
   "data/web-assets/textures/wool_diff.jpg": "36d1dbb9f0d8601936f0da8e74b16c83f7b6bcf484cf499375d9baa287a4e098",
   "data/web-assets/textures/wool_nor.jpg": "0bbef6afd0ded37633692ce2bba4024e5813f3ed9070a5dc0e0f4b1e8d136ffc",
-  "data/web-assets/textures/wool_rough.jpg": "20e0d4422f04965c5d5656957c75b1300840bc5d15389b2b24b99ab871323d0f",
-  "data/web-assets/support.html": "9a342f0baf34b45d27442371b9fc35db3ddb3ad41a2bedc82b04be97f2ad5c8c",
-  "data/web-assets/privacy.html": "ace6dcc3f9f64716396d1a65d7198a37097bec851e76738e11f2f0c3cb2175e4"
+  "data/web-assets/textures/wool_rough.jpg": "20e0d4422f04965c5d5656957c75b1300840bc5d15389b2b24b99ab871323d0f"
 }

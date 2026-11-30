@@ -9,7 +9,7 @@ manifest = json.loads((root / 'docs/public-assets.json').read_text())
 # This fork publishes its own rebuilt living room (procedural geometry plus measured room data).
 # Its raw capture stays private: photos and the LiDAR scan live in ignored folders, and any
 # web asset for it is refused here.
-PUBLISHED_DEMOS = ['office-v2', 'office-latest', 'office-v4', 'living-room', 'living-room-plan']
+PUBLISHED_DEMOS = ['office-v2', 'office-latest', 'office-v4', 'living-room', 'living-room-plan', 'hallway', 'home']
 for name in files:
     path = root / name
     if path.is_symlink():
