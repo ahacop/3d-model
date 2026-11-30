@@ -18,3 +18,6 @@ HouseCapture.xcodeproj/
 
 # Personal living-room capture assets (photos, LiDAR scan)
 data/web-assets/living-room/
+
+# Personal hallway capture assets
+data/web-assets/hallway/

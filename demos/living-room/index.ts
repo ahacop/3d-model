@@ -6,7 +6,7 @@ import { loadTextures } from '../../packages/room-runtime/materials';
 import { batchStatic } from '../../packages/room-runtime/batch';
 import type { BuiltRoom, RoomLayout, RoomModule } from '../../packages/room-runtime/types';
 import { livingMaterials } from './materials';
-import { buildShell, CEILING_MAX, FACADE_Z, insideRoom, POLYGON, WALLS, WINDOW } from './shell';
+import { buildShell, type ShellOptions, CEILING_MAX, FACADE_Z, insideRoom, POLYGON, WALLS, WINDOW } from './shell';
 import { buildFurniture } from './furniture';
 
 /**
@@ -22,7 +22,7 @@ const BLOCKED: [number, number, number, number][] = [
   [-0.35, 3.24, -1.45, -1.3], // window step
 ];
 
-function lights() {
+function lights(withHallway: boolean) {
   const g = new THREE.Group();
   g.name = 'living-room-lights';
   g.add(new THREE.HemisphereLight('#d9d3d0', '#b88a5c', 0.55)); // warm evening white balance, as in the photos
@@ -54,7 +54,7 @@ function lights() {
   point('#ffc790', 2.2, [3.0, 1.35, -0.12]); // globe lamp
   point('#ffc98e', 4, [-1.61, 1.45, -2.05], true); // dining pendant
   point('#ffd8a8', 1.2, [-2.75, 1.05, -3.3]); // sideboard lamp
-  point('#ffe2b8', 2.5, [-0.4, 2.3, 4.5]); // hallway
+  if (!withHallway) point('#ffe2b8', 2.5, [-0.4, 2.3, 4.5]); // hallway stand-in (the attached hallway brings its own lights)
   point('#8fb4ff', 0.6, [-0.1, 0.95, 1.43], false, 3); // television spill
   // dusk through the French windows
   RectAreaLightUniformsLib.init();
@@ -92,10 +92,10 @@ function layout(): RoomLayout {
   };
 }
 
-export async function buildLivingRoom(): Promise<BuiltRoom> {
+export async function buildLivingRoom(opts: ShellOptions = {}): Promise<BuiltRoom> {
   await loadTextures();
   const m = livingMaterials();
-  const shell = buildShell(m);
+  const shell = buildShell(m, opts);
   // the owner's poster print lives with the personal assets (git-ignored, never deployed)
   const poster = await new THREE.TextureLoader().loadAsync('/living-room/poster.jpg').catch(() => null);
   if (poster) { poster.colorSpace = THREE.SRGBColorSpace; poster.anisotropy = 8; }
@@ -111,7 +111,7 @@ export async function buildLivingRoom(): Promise<BuiltRoom> {
   return {
     layout: layout(),
     group,
-    lights: lights(),
+    lights: lights(!!opts.withHallway),
     walls: shell.walls,
     ceiling: [shell.ceiling],
     wallTop: CEILING_MAX,

@@ -1,6 +1,8 @@
 import type { RoomModule } from '../packages/room-runtime/types';
 const ALL_ROOMS: RoomModule[] = [
   {id:'living-room', label:'Living room · Nov 25', build:async () => (await import('./living-room')).livingRoom.build()},
+  {id:'living-room-hallway', label:'Living room + hallway', build:async () => (await import('./home')).home.build()},
+  {id:'hallway', label:'Hallway · Nov 29', build:async () => (await import('./hallway')).hallway.build()},
   {id:'living-room-plan', label:'Living room · TV wall plan', build:async () => (await import('./living-room-plan')).livingRoomPlan.build()},
   {id:'living-room-plan-dark', label:'Living room · TV wall plan · dark oak', build:async () => (await import('./living-room-plan')).livingRoomPlanDark.build()},
 ];

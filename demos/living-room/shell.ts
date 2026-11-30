@@ -353,8 +353,21 @@ function backdrop(m: Mats) {
   return g;
 }
 
-export function buildShell(m: Mats) {
+export interface ShellOptions {
+  /**
+   * The modeled hallway is attached on the other side of the south wall: skip the painted
+   * stand-in seen through the door, thin the south wall to its share of the partition, and stop
+   * the east/west walls' corner overlaps at the hallway's face instead of 30 cm past it.
+   */
+  withHallway?: { southThickness: number; partition: number };
+}
+
+export function buildShell(m: Mats, opts: ShellOptions = {}) {
   const walls = WALLS.map((def) => {
+    const h = opts.withHallway;
+    if (h && (def.name === 'south' || def.name === 'kitchen-south')) def = { ...def, thickness: h.southThickness };
+    if (h && def.name === 'west') def = { ...def, ext: [h.partition, def.ext?.[1] ?? 0.3] };
+    if (h && def.name === 'east') def = { ...def, ext: [def.ext?.[0] ?? 0.3, h.partition] };
     const group = buildWall({ ...def, material: m.wall, trimMaterial: m.wall });
     if (def.name !== 'facade') group.add(skirting(def, m));
     return { def, group };
@@ -403,7 +416,7 @@ export function buildShell(m: Mats) {
   walls[8].group.add(glazing(m, WALLS[8], [[0.12, FACADE_Z - DINING_N_Z - 0.83], [FACADE_Z - DINING_N_Z - 0.83, FACADE_Z - DINING_N_Z - 0.12]], STEP.h, WINDOW.top, 'terrace-door'));
   // outside views hide with the wall they are seen through (dollhouse cutaway)
   walls[0].group.add(terrace(m));
-  walls[2].group.add(hallway(m));
+  if (!opts.withHallway) walls[2].group.add(hallway(m));
   // door leaf belongs to the west wall so the cutaway hides it with that wall
   walls[3].group.add(doorLeaf(m), wallDevices(m));
   // living-room radiator under the travel poster, east wall north end (photos 4, 120)
