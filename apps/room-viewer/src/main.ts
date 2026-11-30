@@ -516,7 +516,8 @@ measureToggle.addEventListener('click', () => setMeasuring(!measure.active));
 document.querySelector('#measure-clear')!.addEventListener('click', () => measure.clear());
 
 // --- Clickable objects -------------------------------------------------------
-// A room can make an object interactive with `userData.onClick({ redraw })` (e.g. cabinet doors).
+// A room can make an object interactive with `userData.onClick({ redraw, point })` (e.g. cabinet
+// doors); `point` is where the click hit, in world space.
 // A plain click (not an orbit drag) calls the nearest such ancestor of what's under the pointer;
 // it waits out the double-click window so double-click-to-focus doesn't toggle it twice.
 let pressedAt: { x: number; y: number } | undefined;
@@ -529,18 +530,19 @@ function clickableAt(event: MouseEvent) {
   raycaster.setFromCamera(new THREE.Vector2((event.clientX - rect.left) / rect.width * 2 - 1, -(event.clientY - rect.top) / rect.height * 2 + 1), camera);
   const meshes: THREE.Object3D[] = [];
   room.group.traverseVisible(o => { if ((o as THREE.Mesh).isMesh) meshes.push(o); });
-  for (let o: THREE.Object3D | null = raycaster.intersectObjects(meshes, false)[0]?.object ?? null; o; o = o.parent) {
-    if (typeof o.userData.onClick === 'function') return o;
+  const hit = raycaster.intersectObjects(meshes, false)[0];
+  for (let o: THREE.Object3D | null = hit?.object ?? null; o; o = o.parent) {
+    if (typeof o.userData.onClick === 'function') return { target: o, point: hit.point };
   }
   return undefined;
 }
 canvas.addEventListener('click', event => {
   if (!room || mode !== 'orbit' || measure.active || source === 'scan') return;
   if (!pressedAt || Math.hypot(event.clientX - pressedAt.x, event.clientY - pressedAt.y) > 5) return;
-  const target = clickableAt(event);
-  if (!target) return;
+  const picked = clickableAt(event);
+  if (!picked) return;
   clearTimeout(clickTimer);
-  clickTimer = window.setTimeout(() => target.userData.onClick({ redraw: redrawMoved }), 230);
+  clickTimer = window.setTimeout(() => picked.target.userData.onClick({ redraw: redrawMoved, point: picked.point }), 230);
 });
 
 canvas.addEventListener('dblclick', event => {

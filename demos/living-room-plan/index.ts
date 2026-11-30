@@ -23,7 +23,9 @@ import { BEAM, ceilingAt, onWall, WALLS } from '../living-room/shell';
  * The Como's shelves and dividers are traced from BoConcept's product image (±1 cm).
  * The 192's door split (75.5 left, 114 right) is from the BoConcept quote of 2026-11-30.
  * Not published, so modeled as a best guess: one flap on the 77, one side-hung door on the vertical, panel thickness;
- * the grey interiors, the 192's divider at the door seam and the vertical's four shelves are read off BoConcept's render.
+ * the grey interiors, the 192's divider at the door seam and the vertical's four shelves are read off BoConcept's render
+ * (each on the nearest pin hole; the lowest dropped one notch, assumed 32 mm, below the light switch).
+ * BoConcept's assembly manual for the 2600 confirms four adjustable shelves on pins.
  * Click a Lugano to open or shut its doors; `?doors=open` starts them all open.
  *
  * Constraints on this wall (measured): the room door rests along the wall from the south corner
@@ -105,6 +107,12 @@ function materials(finish: Finish) {
     oakShadow: gradedOak(f.veneer, f.shadow, f.roughness + 0.08),
     // light grey interior lining, as in BoConcept's render
     interior: new THREE.MeshStandardMaterial({ color: '#c4c4c0', roughness: 0.7 }),
+    pinHole: new THREE.MeshStandardMaterial({ color: '#4a4a47', roughness: 0.9 }),
+    pin: new THREE.MeshStandardMaterial({ color: '#b9bbbd', roughness: 0.35, metalness: 0.8 }),
+    // hinge and stay hardware: nickel-plated steel; caps and covers in grey and black plastic
+    fitting: new THREE.MeshStandardMaterial({ color: '#2c2c2b', roughness: 0.6 }),
+    cap: new THREE.MeshStandardMaterial({ color: '#a9a9a5', roughness: 0.6 }),
+    stay: new THREE.MeshStandardMaterial({ color: '#8d8e8f', roughness: 0.4, metalness: 0.6 }),
     // silver edges, stand and back (brushed aluminium look); black bezel around the screen
     tvFrame: new THREE.MeshStandardMaterial({ color: '#c4c6c9', roughness: 0.3, metalness: 0.85 }),
     tvBack: new THREE.MeshStandardMaterial({ color: '#b3b5b8', roughness: 0.45, metalness: 0.6 }),
@@ -122,11 +130,12 @@ type PlanMats = ReturnType<typeof materials>;
 /**
  * Wall-hung Lugano: carcass plus bevelled fronts; `fronts` are widths left → right. Inside it is
  * lined light grey (as in BoConcept's render), with a divider behind each door seam on the
- * horizontals and `shelves` evenly spaced shelves in the vertical. The fronts hang on hinges:
+ * horizontals. With `shelves` (the pin-hole heights each shelf rests on, from the cabinet's bottom)
+ * the sides get two columns of shelf-pin holes and each shelf sits on four pins. The fronts hang on hinges:
  * drop-down flaps hinge on their bottom edge, the vertical's door on its left edge. Clicking the
- * cabinet in the viewer swings them open or shut (see `hinged`).
+ * door (or the cabinet in front of it) in the viewer swings that door open or shut (see `hinged`).
  */
-function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMats, vertical = false, shelves = 0) {
+function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMats, vertical = false, shelves: number[] = []) {
   const g = new THREE.Group();
   g.name = name;
   const T = 0.019, F = 0.019, reveal = 0.003, L = 0.001;
@@ -147,9 +156,62 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
       g.add(boxSpan([seam - T / 2, T, 0.008], [seam + T / 2, h - T, front], m.interior));
     }
   }
-  for (let i = 1; i <= shelves; i++) {
-    const y = T + (h - 2 * T) * i / (shelves + 1);
-    g.add(boxSpan([T, y - T / 2, 0.008], [w - T, y + T / 2, front], m.interior));
+  // Inner faces of the side walls (and the 192's divider), each with the direction it faces
+  const faces: { x: number; n: 1 | -1 }[] = [{ x: T + L, n: 1 }, { x: w - T - L, n: -1 }];
+  if (!vertical) {
+    let seam = 0;
+    for (const fw of fronts.slice(0, -1)) { seam += fw; faces.push({ x: seam - T / 2, n: -1 }, { x: seam + T / 2, n: 1 }); }
+  }
+  // System holes (5 mm, 32 mm pitch) up both faces 37 mm in from the front and back, as drawn in
+  // BoConcept's manuals: shelf-pin holes in the vertical, hinge-plate rows in the horizontals.
+  const rows = pinHoles(h), cols = [front - 0.037, 0.008 + 0.037];
+  const disc = new THREE.CircleGeometry(PIN_R, 12);
+  const holes = new THREE.InstancedMesh(disc, m.pinHole, rows.length * cols.length * faces.length);
+  holes.name = `${name}-system-holes`;
+  holes.castShadow = false;
+  const o = new THREE.Object3D();
+  let hi = 0;
+  for (const f of faces) for (const y of rows) for (const z of cols) {
+    o.position.set(f.x + f.n * 0.0003, y, z);
+    o.rotation.set(0, f.n * Math.PI / 2, 0);
+    o.updateMatrix();
+    holes.setMatrixAt(hi++, o.matrix);
+  }
+  g.add(holes);
+  // round plastic caps: over the cam locks in the top and bottom boards (front and back, by each
+  // side), and in the horizontals over the hanging brackets' adjusters, high at the back of each side
+  const cap = (r: number, at: V3, facing: 'up' | 'down' | 1 | -1, mat = m.cap) => {
+    const c = mesh(new THREE.CircleGeometry(r, 20), mat);
+    c.castShadow = false;
+    c.position.set(...at);
+    if (facing === 'up') c.rotation.x = -Math.PI / 2;
+    else if (facing === 'down') c.rotation.x = Math.PI / 2;
+    else c.rotation.y = facing * Math.PI / 2;
+    g.add(c);
+  };
+  for (const x of [T + L + 0.035, w - T - L - 0.035]) for (const z of [0.05, front - 0.035]) {
+    cap(0.0085, [x, T + L + 0.0003, z], 'up');
+    cap(0.0085, [x, h - T - L - 0.0003, z], 'down');
+  }
+  if (!vertical) {
+    cap(0.011, [T + L + 0.0003, h - 0.055, 0.045], 1);
+    cap(0.011, [w - T - L - 0.0003, h - 0.055, 0.045], -1);
+    // cable outlet: a half-round cut-out at the top of the back with a black cover
+    const cover = mesh(new THREE.CircleGeometry(0.06, 24, Math.PI, Math.PI), m.fitting);
+    cover.castShadow = false;
+    cover.position.set(w / 2, h - T - L, 0.008 + L + 0.0004);
+    g.add(cover);
+  }
+  if (shelves.length) {
+    // shelves rest on four nickel pins, 8 mm proud of the sides
+    const pin = new THREE.CylinderGeometry(PIN_R, PIN_R, 0.008, 10).rotateZ(Math.PI / 2);
+    for (const hy of shelves) {
+      const y = hy + PIN_R + T / 2;
+      g.add(boxSpan([T + L + 0.001, y - T / 2, 0.008 + L], [w - T - L - 0.001, y + T / 2, front - 0.004], m.interior));
+      for (const px of [T + L + 0.004, w - T - L - 0.004]) {
+        for (const z of cols) g.add(mesh(pin, m.pin).translateX(px).translateY(hy).translateZ(z));
+      }
+    }
   }
   // fronts with a hairline reveal between them, each on its hinge
   const hinges: Hinge[] = [];
@@ -164,15 +226,27 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
     const pivot = new THREE.Group();
     pivot.name = `${name}-door`;
     if (vertical) {
-      // side-hung on the left edge, swinging out toward the room (stops at 90°, clear of the Como)
+      // side-hung on the left edge, swinging out toward the room (stops at 90°, clear of the Como);
+      // three cup hinges on the left wall, near the top, the middle and the bottom (2600 manual)
       pivot.position.set(x + reveal / 2, h / 2, d);
       f.position.set((fw - reveal) / 2, 0, 0);
-      hinges.push({ pivot, axis: 'y', open: -Math.PI / 2 });
+      const arms = [0.09, h / 2, h - 0.09].map((y) => cupHinge(g, pivot, m, faces[0], y, front, d));
+      // three bumpers (P) on the inner face along the free edge: top, middle, bottom
+      for (const y of [h / 2 - 0.02, 0, -h / 2 + 0.02]) {
+        const bump = mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.003, 14).rotateX(Math.PI / 2), m.cap);
+        bump.position.set(fw - reveal - 0.012, y, -0.0015);
+        pivot.add(bump);
+      }
+      hinges.push({ pivot, axis: 'y', open: -Math.PI / 2, x0: x, x1: x + fw, update: () => arms.forEach((u) => u()) });
     } else {
-      // drop-down flap hinged on its bottom edge, resting just past horizontal
+      // drop-down flap hinged on its bottom edge, resting just past horizontal. Per the flap
+      // manual (8130/8140 family): a hinge and a gas stay at each end, a push latch under the top.
       pivot.position.set(x + fw / 2, reveal / 2, d);
       f.position.set(0, (h - reveal) / 2, 0);
-      hinges.push({ pivot, axis: 'x', open: Math.PI * 0.52 });
+      const ends = faces.filter((e) => e.x > x && e.x < x + fw);
+      const stays = ends.flatMap((e) => [cupHinge(g, pivot, m, e, 0.045, front, d), gasStay(g, pivot, m, e, h, d)]);
+      g.add(box([0.04, 0.012, 0.03], [x + fw / 2, h - T - L - 0.006, front - 0.02], m.fitting));
+      hinges.push({ pivot, axis: 'x', open: Math.PI * 0.52, x0: x, x1: x + fw, update: () => stays.forEach((u) => u()) });
     }
     pivot.add(f);
     g.add(pivot);
@@ -184,35 +258,123 @@ function lugano(name: string, w: number, h: number, fronts: number[], m: PlanMat
   return g;
 }
 
-type Hinge = { pivot: THREE.Object3D; axis: 'x' | 'y'; open: number };
+/** A front on its hinge; x0–x1 is the stretch of the cabinet it closes (cabinet-local x) */
+/**
+ * Concealed (cup) hinge, as drawn in the 2600 manual: a small mounting plate screwed onto the
+ * front column of system holes, a slim arm lying along the carcass face out to the front edge
+ * (the knuckle), and the 35 mm cup in the door's inner face 22 mm in from the hinged end. The cup
+ * rides on the door's pivot and the arm follows it; returns the arm's update for the door's pose.
+ */
+function cupHinge(g: THREE.Group, pivot: THREE.Object3D, m: PlanMats, face: { x: number; n: 1 | -1 }, y: number, front: number, d: number) {
+  const along = (a: number, b: number): [number, number] => [Math.min(face.x + face.n * a, face.x + face.n * b), Math.max(face.x + face.n * a, face.x + face.n * b)];
+  // mounting plate: 16 mm deep, 45 mm tall, 4 mm proud, centred on the front hole column
+  const [px0, px1] = along(0, 0.004);
+  g.add(boxSpan([px0, y - 0.0225, front - 0.045], [px1, y + 0.0225, front - 0.029], m.pin));
+  // door side, in the pivot's frame (the door's inner face is the pivot's z = 0)
+  pivot.updateMatrix();
+  const local = new THREE.Vector3(face.x + face.n * 0.022, y, d).applyMatrix4(pivot.matrix.clone().invert());
+  local.z = -0.002;
+  const cup = mesh(new THREE.CylinderGeometry(0.0175, 0.0175, 0.004, 24).rotateX(Math.PI / 2), m.pin);
+  cup.position.copy(local);
+  pivot.add(cup);
+  // arm: 16 mm tall, 11 mm thick, cranked from the plate out to the cup; it re-aims as the door
+  // swings, so it always reaches the cup (closed it runs straight along the side to the front)
+  const start = new THREE.Vector3(face.x + face.n * 0.0095, y, front - 0.06);
+  const arm = mesh(new THREE.BoxGeometry(0.011, 0.016, 1).translate(0, 0, 0.5), m.pin);
+  g.add(arm);
+  const Z = new THREE.Vector3(0, 0, 1), end = new THREE.Vector3(), dir = new THREE.Vector3();
+  return () => {
+    pivot.updateMatrix();
+    end.copy(local).applyMatrix4(pivot.matrix);
+    dir.subVectors(end, start);
+    const len = dir.length();
+    arm.position.copy(start);
+    arm.quaternion.setFromUnitVectors(Z, dir.normalize());
+    arm.scale.set(1, 1, len);
+  };
+}
+
+/**
+ * Gas stay holding a drop-down flap level. As in BoConcept's photo of a Lugano flap: it sits at
+ * the very front of the side, its ball stud about 3 cm behind the front edge in the corner away
+ * from the hinge (here high up), and runs to a stud on the door's inner face a few cm from the
+ * hinge line; the cylinder is at the door end, the rod at the carcass end. Returns an update that
+ * re-aims it as the door swings.
+ */
+function gasStay(g: THREE.Group, pivot: THREE.Object3D, m: PlanMats, face: { x: number; n: 1 | -1 }, h: number, d: number) {
+  const sx = face.x + face.n * 0.012;
+  const top = new THREE.Vector3(sx, h - 0.045, d - 0.03);
+  pivot.updateMatrix();
+  const doorLocal = new THREE.Vector3(sx, 0.07, d - 0.012).applyMatrix4(pivot.matrix.clone().invert());
+  const ball = new THREE.SphereGeometry(0.006, 12, 8);
+  g.add(mesh(ball, m.pin).translateX(top.x).translateY(top.y).translateZ(top.z));
+  pivot.add(mesh(ball, m.pin).translateX(doorLocal.x).translateY(doorLocal.y).translateZ(doorLocal.z));
+  const unit = (r: number) => new THREE.CylinderGeometry(r, r, 1, 12).translate(0, 0.5, 0);
+  const body = mesh(unit(0.009), m.stay), rod = mesh(unit(0.0035), m.pin);
+  g.add(body, rod);
+  const UP = new THREE.Vector3(0, 1, 0), end = new THREE.Vector3(), dir = new THREE.Vector3();
+  return () => {
+    pivot.updateMatrix();
+    end.copy(doorLocal).applyMatrix4(pivot.matrix);
+    dir.subVectors(top, end);
+    const len = dir.length();
+    dir.normalize();
+    // cylinder from the door stud toward the carcass, rod the whole way
+    for (const [part, l] of [[body, Math.min(0.15, len * 0.6)], [rod, len]] as const) {
+      part.position.copy(end);
+      part.quaternion.setFromUnitVectors(UP, dir);
+      part.scale.set(1, l, 1);
+    }
+  };
+}
+
+/** Shelf-pin hole radius and pitch (32 mm is assumed: the manual draws the holes but not their spacing) */
+const PIN_R = 0.0025, PIN_PITCH = 0.032;
+/** Pin-hole heights up a cabinet's sides: a 32 mm grid centred in the height, 6 cm clear of top and bottom */
+function pinHoles(h: number) {
+  const n = Math.floor((h - 0.12) / PIN_PITCH);
+  const y0 = (h - n * PIN_PITCH) / 2;
+  return Array.from({ length: n + 1 }, (_, k) => y0 + k * PIN_PITCH);
+}
+
+type Hinge = { pivot: THREE.Object3D; axis: 'x' | 'y'; open: number; x0: number; x1: number; update?: () => void };
+type ClickArgs = { redraw: () => void; point: THREE.Vector3 };
 /** `?doors=open` starts every Lugano with its doors open (like BoConcept's render) */
 const DOORS_OPEN = query.get('doors') === 'open';
 
 /**
- * Makes a cabinet clickable in the viewer: its meshes stay out of the static batching
- * (`noMerge`) and `userData.onClick` eases the doors open or shut over 0.45 s.
+ * Makes each door clickable in the viewer on its own: the cabinet stays out of the static
+ * batching (`noMerge`), and a click eases one door open or shut over 0.45 s. A click on the door
+ * toggles that door; a click on the carcass (say, inside it once the flap is down) toggles the
+ * door covering that stretch of the cabinet.
  */
 function hinged(cabinet: THREE.Object3D, hinges: Hinge[]) {
-  let t = DOORS_OPEN ? 1 : 0, target = t, frame = 0;
-  const pose = () => {
-    const e = t * t * (3 - 2 * t);
-    for (const h of hinges) h.pivot.rotation[h.axis] = h.open * e;
-  };
-  pose();
   cabinet.userData.noMerge = true;
-  cabinet.userData.onClick = ({ redraw }: { redraw: () => void }) => {
-    target = target ? 0 : 1;
-    cancelAnimationFrame(frame);
-    let last = performance.now();
-    const step = (now: number) => {
-      const dt = (now - last) / 1000;
-      last = now;
-      t = target ? Math.min(1, t + dt / 0.45) : Math.max(0, t - dt / 0.45);
-      pose();
-      redraw();
-      if (t !== target) frame = requestAnimationFrame(step);
+  const toggles = hinges.map((h) => {
+    let t = DOORS_OPEN ? 1 : 0, target = t, frame = 0;
+    const pose = () => { h.pivot.rotation[h.axis] = h.open * t * t * (3 - 2 * t); h.update?.(); };
+    pose();
+    const toggle = ({ redraw }: ClickArgs) => {
+      target = target ? 0 : 1;
+      cancelAnimationFrame(frame);
+      let last = performance.now();
+      const step = (now: number) => {
+        const dt = (now - last) / 1000;
+        last = now;
+        t = target ? Math.min(1, t + dt / 0.45) : Math.max(0, t - dt / 0.45);
+        pose();
+        redraw();
+        if (t !== target) frame = requestAnimationFrame(step);
+      };
+      frame = requestAnimationFrame(step);
     };
-    frame = requestAnimationFrame(step);
+    h.pivot.userData.onClick = toggle;
+    return toggle;
+  });
+  cabinet.userData.onClick = (args: ClickArgs) => {
+    const x = cabinet.worldToLocal(args.point.clone()).x;
+    const i = hinges.findIndex((h) => x >= h.x0 && x < h.x1);
+    toggles[i < 0 ? (x < hinges[0].x0 ? 0 : hinges.length - 1) : i](args);
   };
 }
 
@@ -323,6 +485,10 @@ async function buildPlan(finish: Finish): Promise<BuiltRoom> {
     const obj = room.group.getObjectByName(name);
     obj?.parent?.remove(obj);
   }
+  // the power and phone cords from today's outlet would trail out under the 77: drop them
+  const cords: THREE.Object3D[] = [];
+  room.walls[3].group.traverse((o) => { if (o.name === 'cord') cords.push(o); });
+  cords.forEach((o) => o.parent?.remove(o));
   room.walls[3].group.children.filter((o) => o.name === 'frame').forEach((o) => room.walls[3].group.remove(o));
   room.lights.children.filter((l) => l instanceof THREE.PointLight && l.color.getHexString() === '8fb4ff').forEach((l) => room.lights.remove(l));
 
@@ -336,8 +502,18 @@ async function buildPlan(finish: Finish): Promise<BuiltRoom> {
   const l77 = lugano('lugano-77', 0.77, LUGANO_H, [0.77], m);
   l77.position.set(u77, PLAN.bottom, 0);
   const tallY = PLAN.bottom + LUGANO_H + PLAN.gap;
-  // shelf count read off BoConcept's render (five equal compartments)
-  const vert = lugano('lugano-vertical', 0.385, TALL_H, [0.385], m, true, 4);
+  // shelf count read off BoConcept's render (five equal compartments); the lowest one would sit
+  // across the bottom of the light switch (98.5 cm up), so it drops one notch (assumed 32 mm pitch)
+  // Each shelf sits on the pin hole nearest an even split; one that would sit across the light
+  // switch plate (98.5–121 cm up) drops a notch at a time until it clears it.
+  const SWITCH = [0.985, 1.21], holes = pinHoles(TALL_H);
+  const vertShelves = [1, 2, 3, 4].map((i) => {
+    let k = holes.reduce((best, y, j) => (Math.abs(y - TALL_H * i / 5) < Math.abs(holes[best] - TALL_H * i / 5) ? j : best), 0);
+    const crosses = (hy: number) => tallY + hy + PIN_R < SWITCH[1] && tallY + hy + PIN_R + 0.019 > SWITCH[0];
+    while (k > 0 && crosses(holes[k])) k--;
+    return holes[k];
+  });
+  const vert = lugano('lugano-vertical', 0.385, TALL_H, [0.385], m, true, vertShelves);
   vert.position.set(PLAN.runEnd - 0.385, tallY, 0);
   const shelf = como(m);
   shelf.position.set(PLAN.runEnd - 0.385 - 0.515, tallY, 0);

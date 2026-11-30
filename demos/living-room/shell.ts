@@ -244,9 +244,9 @@ function wallDevices(m: Mats) {
   g.add(box([0.05, 0.055, 0.004], [ju, JV, 0.012], m.socketRecess));
   g.add(box([0.016, 0.03, 0.026], [ju, JV - 0.004, 0.026], m.switchPlastic));
   // cords: the power cord drops straight down then turns along the floor toward the shelving;
-  // the phone cord drops a little to the left and follows it
-  g.add(tube([[pu, OV - 0.02, 0.06], [pu, OV - 0.08, 0.058], [pu - 0.005, 0.1, 0.045], [pu - 0.02, 0.012, 0.05], [pu - 0.2, 0.004, 0.09], [pu - 0.6, 0.004, 0.12], [pu - 1.0, 0.004, 0.11]], 0.0028, m.cable, 64));
-  g.add(tube([[ju, JV - 0.02, 0.04], [ju - 0.01, 0.15, 0.04], [ju - 0.03, 0.06, 0.04], [ju - 0.07, 0.006, 0.07], [ju - 0.3, 0.003, 0.11], [ju - 0.75, 0.003, 0.14]], 0.002, m.cable, 64));
+  // the phone cord drops a little to the left and follows it (named 'cord' so a plan can drop them)
+  g.add(Object.assign(tube([[pu, OV - 0.02, 0.06], [pu, OV - 0.08, 0.058], [pu - 0.005, 0.1, 0.045], [pu - 0.02, 0.012, 0.05], [pu - 0.2, 0.004, 0.09], [pu - 0.6, 0.004, 0.12], [pu - 1.0, 0.004, 0.11]], 0.0028, m.cable, 64), { name: 'cord' }));
+  g.add(Object.assign(tube([[ju, JV - 0.02, 0.04], [ju - 0.01, 0.15, 0.04], [ju - 0.03, 0.06, 0.04], [ju - 0.07, 0.006, 0.07], [ju - 0.3, 0.003, 0.11], [ju - 0.75, 0.003, 0.14]], 0.002, m.cable, 64), { name: 'cord' }));
   g.traverse((o) => { (o as THREE.Mesh).castShadow = false; });
   return onWall(g, WALLS[3], 0, 0, 0);
 }
