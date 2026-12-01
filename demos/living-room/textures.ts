@@ -265,3 +265,68 @@ export function shagTexture() {
     }
   });
 }
+
+/** Tileable value noise on a gx × gy lattice, sampled in lattice units. */
+function latticeNoise(gx: number, gy: number, seed: number) {
+  const r = rng(seed), v = new Float32Array(gx * gy).map(() => r());
+  const s = (t: number) => t * t * (3 - 2 * t);
+  return (x: number, y: number) => {
+    const x0 = Math.floor(x), y0 = Math.floor(y), fx = s(x - x0), fy = s(y - y0);
+    const i0 = ((x0 % gx) + gx) % gx, j0 = ((y0 % gy) + gy) % gy, i1 = (i0 + 1) % gx, j1 = (j0 + 1) % gy;
+    const a = v[j0 * gx + i0], b = v[j0 * gx + i1], c = v[j1 * gx + i0], d = v[j1 * gx + i1];
+    return a + (b - a) * fx + (c - a) * fy + (a - b - c + d) * fx * fy;
+  };
+}
+
+function dataTexture(size: number, rgba: Uint8ClampedArray<ArrayBuffer>, srgb: boolean) {
+  const el = document.createElement('canvas');
+  el.width = el.height = size;
+  el.getContext('2d')!.putImageData(new ImageData(rgba, size, size), 0, 0);
+  const t = new THREE.CanvasTexture(el);
+  t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+let chenilleCache: { map: THREE.Texture; normalMap: THREE.Texture; roughnessMap: THREE.Texture } | undefined;
+/**
+ * Moss chenille of the Osaka sofa (photos 26, 28, 40, 44, 48): a fine woven rib under
+ * slubby pile strands a centimetre or two long that run along u, with a soft "crushed"
+ * mottle where the pile lies in different directions. One tile is 25 cm (meter UVs × 4).
+ * Albedo is near-neutral: the material colour carries the hue.
+ */
+export function chenilleMaps() {
+  if (chenilleCache) return chenilleCache;
+  const N = 1024;
+  const slubLong = latticeNoise(10, 300, 21), slubShort = latticeNoise(36, 420, 22), fine = latticeNoise(256, 256, 23);
+  const crushA = latticeNoise(4, 4, 24), crushB = latticeNoise(9, 7, 25);
+  const H = new Float32Array(N * N), M = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) {
+    const rib = 0.5 + 0.5 * Math.sin((y / N) * 256 * 2 * Math.PI);
+    for (let x = 0; x < N; x++) {
+      const u = x / N, v = y / N;
+      const slub = Math.pow(slubLong(u * 10, v * 300), 1.6) * 0.6 + slubShort(u * 36, v * 420) * 0.4;
+      H[y * N + x] = slub * 0.7 + rib * 0.18 + fine(u * 256, v * 256) * 0.12;
+      M[y * N + x] = crushA(u * 4, v * 4) * 0.6 + crushB(u * 9, v * 7) * 0.4;
+    }
+  }
+  const col = new Uint8ClampedArray(N * N * 4), nor = new Uint8ClampedArray(N * N * 4), rough = new Uint8ClampedArray(N * N * 4);
+  const at = (x: number, y: number) => H[((y + N) % N) * N + ((x + N) % N)];
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      const i = y * N + x, o = i * 4, h = H[i], m = M[i] - 0.5;
+      // pile tips catch light: brighter, very slightly warmer than the woven ground
+      const l = 150 + 95 * h + 40 * m;
+      col[o] = l + 4 * h; col[o + 1] = l + 3 * h; col[o + 2] = l - 4 * h; col[o + 3] = 255;
+      const k = 3.2, dx = (at(x + 1, y) - at(x - 1, y)) * k, dy = (at(x, y + 1) - at(x, y - 1)) * k;
+      const len = Math.hypot(dx, dy, 1);
+      nor[o] = 128 + (-dx / len) * 127; nor[o + 1] = 128 + (dy / len) * 127; nor[o + 2] = 128 + (1 / len) * 127; nor[o + 3] = 255;
+      const r = 225 - 45 * h - 30 * m;
+      rough[o] = rough[o + 1] = rough[o + 2] = r; rough[o + 3] = 255;
+    }
+  }
+  chenilleCache = { map: dataTexture(N, col, true), normalMap: dataTexture(N, nor, false), roughnessMap: dataTexture(N, rough, false) };
+  for (const t of Object.values(chenilleCache)) t.repeat.set(4, 4);
+  return chenilleCache;
+}

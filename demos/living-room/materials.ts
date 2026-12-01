@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { materials, textured } from '../../packages/room-runtime/materials';
-import { duskTexture, marbleTexture, perforationAlpha, rugTexture, screenTexture, shagTexture, throwPattern, tileTexture } from './textures';
+import { chenilleMaps, duskTexture, marbleTexture, perforationAlpha, rugTexture, screenTexture, shagTexture, throwPattern, tileTexture } from './textures';
 
 /** Colors sampled from the evening photos, pulled back toward daylight albedo. */
 function create() {
@@ -11,6 +11,8 @@ function create() {
   tile.repeat.set(1 / 0.3, 1 / 0.3);
   const shag = shagTexture();
   shag.repeat.set(2, 2);
+  const chenille = (color: THREE.ColorRepresentation, sheenColor: THREE.ColorRepresentation) =>
+    new THREE.MeshPhysicalMaterial({ color, ...chenilleMaps(), normalScale: new THREE.Vector2(0.9, 0.9), roughness: 1, sheen: 1, sheenColor, sheenRoughness: 0.42 });
   const floor = textured({ color: '#ffe3bd', set: 'oak', repeat: 0.6, roughness: 0.5 });
 
   return {
@@ -36,9 +38,9 @@ function create() {
     dusk: new THREE.MeshBasicMaterial({ map: duskTexture(), toneMapped: false, color: '#a7aec0' }),
 
     // furniture
-    // grey-green chenille (photos 26, 40, 48): darker and less yellow than it first sampled
-    sofa: textured({ color: '#4a5249', set: 'linen', repeat: 5, normalScale: 1.6, roughness: 1 }),
-    sofaDark: textured({ color: '#3d443c', set: 'linen', repeat: 5, normalScale: 1.6, roughness: 1 }),
+    // moss chenille (photos 26, 28, 40, 44, 48): cool grey-green with a silvery pile sheen at grazing angles
+    sofa: chenille('#3b483b', '#6c7b6c'),
+    sofaDark: chenille('#2d362d', '#525e51'), // base rails and welts, a shade down
     throwSage: textured({ color: '#bcc1aa', set: 'wool', repeat: 3, roughness: 1, side: THREE.DoubleSide }),
     throwPattern: std('#ffffff', 0.95, { map: throwPattern(), side: THREE.DoubleSide }),
     knitGrey: textured({ color: '#a09a90', set: 'wool', repeat: 5, normalScale: 2, roughness: 1 }),
