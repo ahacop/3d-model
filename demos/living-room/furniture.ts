@@ -131,9 +131,30 @@ function sofa(m: Mats) {
   for (const [x, z] of [[E.x0 + 0.07, E.z0 + 0.07], [E.x1 - 0.07, E.z0 + 0.07], [E.x0 + 0.07, 1.6], [E.x1 - 0.07, 1.6], [S.x0 + 0.07, S.z0 + 0.07], [S.x0 + 0.07, S.z1 - 0.07], [E.x0 + 0.07, S.z0 + 0.07], [E.x1 - 0.07, S.z1 - 0.07], [1.45, S.z1 - 0.07]]) {
     g.add(cylinder(0.012, LEG, [x, LEG / 2, z], m.brushedSteel, 12, 0.009));
   }
-  // back frames, a little lower than the cushions in front of them
-  g.add(puffy([BACK_E, LEG + 0.01, ARM], [E.x1, 0.7, S.z1], 0.035, m.sofa, { crown: 0.01, bulge: 0.006 }));
-  g.add(puffy([1.15, LEG + 0.01, BACK_S], [BACK_E + 0.03, 0.66, S.z1], 0.035, m.sofa, { crown: 0.01, bulge: 0.006 }));
+  // back frames: a wedge in section, full depth at the seat and slanting back to 9 cm at the top, its
+  // front face parallel to the reclined cushion leaning on it (photo 28, chaise cushion end on)
+  const frame = (length: number) => {
+    const r = 0.025, top = 0.66, base = LEG + 0.01, deep = 0.18, thin = 0.09;
+    // profile in (−u, y), u in from the sofa's back edge; inset by the bevel radius
+    const sh = new THREE.Shape();
+    sh.moveTo(-r, base + r);
+    sh.lineTo(-(deep - r), base + r);
+    sh.lineTo(-(deep - r), SEAT);
+    sh.lineTo(-(thin - r), top - r);
+    sh.lineTo(-r, top - r);
+    sh.closePath();
+    const geo = new THREE.ExtrudeGeometry(sh, { depth: length - 2 * r, bevelEnabled: true, bevelSize: r, bevelThickness: r, bevelSegments: 4, curveSegments: 4 });
+    geo.translate(0, 0, r);
+    geo.computeVertexNormals();
+    return mesh(boxUV(geo), m.sofa);
+  };
+  const fe = frame(S.z1 - ARM);
+  fe.position.set(E.x1, 0, ARM);
+  g.add(fe);
+  const fs = frame(E.x1 - 1.15);
+  fs.rotation.y = -Math.PI / 2;
+  fs.position.set(E.x1, 0, S.z1);
+  g.add(fs);
   // slim track arm at the north end, down to the base rail (photo 150)
   g.add(puffy([E.x0, LEG + 0.01, E.z0], [E.x1, 0.67, ARM], 0.035, m.sofa, { crown: 0.012, bulge: 0.008 }));
   // thick box seat cushions with blind tufts on a 22 cm grid
@@ -164,16 +185,22 @@ function sofa(m: Mats) {
     b.rotateX(-tilt);
     g.add(b);
   };
-  // Osaka backs top out at 0.77 (catalogue H 77 on metal legs; mesh 0.73–0.79 on both sections)
-  for (const [z0, z1] of [[ARM, 1.6], [1.6, S.z0], [S.z0, BACK_S]] as const) backCushion([BACK_E - 0.09, 0.6, (z0 + z1) / 2], [z1 - z0 - 0.015, 0.36, 0.18], -Math.PI / 2, 0.13);
-  backCushion([1.64, 0.6, BACK_S - 0.09], [0.94, 0.36, 0.18], Math.PI, 0.13);
+  // Back cushions from the LiDAR mesh: the front face runs from 33 cm in front of the sofa's back at
+  // seat level to 20 cm at the top (0.79), so they recline about 23°, much more than they look head on.
+  // Photo 28 (chaise cushion seen end on) gives about 15 cm of thickness. Positions are measured as
+  // u, the distance in from the sofa's back edge.
+  const BT = 0.15, BH = 0.33, TILT = 0.4, BY = 0.62;
+  const BU = 0.27 - BT / 2 / Math.cos(TILT); // cushion centre; front face at u 0.27 at mid height
+  for (const [z0, z1] of [[ARM, 1.6], [1.6, S.z0], [S.z0, S.z1 - 0.17]] as const) backCushion([E.x1 - BU, BY, (z0 + z1) / 2], [z1 - z0 - 0.015, BH, BT], -Math.PI / 2, TILT);
+  // two along the south (door) wall: the chaise's and the corner seat's, which the scan lost behind the pillows
+  for (const [x0, x1] of [[1.17, E.x0], [E.x0, E.x1 - 0.27]] as const) backCushion([(x0 + x1) / 2, BY, S.z1 - BU], [x1 - x0 - 0.015, BH, BT], Math.PI, TILT);
   // Osaka headrests, 56 × 18 × 14 cm (catalogue): soft bolsters on flat black brackets; mesh tops at 0.94
   const headrest = (c: V3) => {
     g.add(puffy([c[0] - 0.07, c[1] - 0.09, c[2] - 0.28], [c[0] + 0.07, c[1] + 0.09, c[2] + 0.28], 0.065, m.sofa, { bulge: 0.008 }));
     for (const o of [-0.17, 0.17]) g.add(box([0.012, 0.16, 0.03], [c[0] + 0.03, c[1] - 0.13, c[2] + o], m.blackMetal));
   };
-  headrest([E.x1 - 0.1, 0.84, 1.15]);
-  headrest([E.x1 - 0.1, 0.84, 2.95]);
+  headrest([E.x1 - 0.1, 0.86, 1.15]);
+  headrest([E.x1 - 0.1, 0.86, 2.95]);
   // sage quilt over the east seats, falling over the front edge (photos 40, 44)
   const quilt = drape(1.4, 0.62, SEAT + 0.004, 0.2, m.throwSage, 2);
   quilt.position.set(E.x0, 0, 1.72);
@@ -192,16 +219,19 @@ function sofa(m: Mats) {
   pt.position.set(1.3, SEAT + 0.016, 2.84);
   g.add(pt);
   // pillows in the corner and along the south leg (photos 38, 44, 72)
-  const pil = (size: V3, pos: V3, ry: number, rx: number, mat: THREE.Material) => {
+  const pil = (size: V3, pos: V3, ry: number, rx: number, rz: number, mat: THREE.Material) => {
     const p = pillow(size, mat);
     p.position.set(...pos);
-    p.rotation.set(rx, ry, 0, 'YXZ');
+    p.rotation.set(rx, ry, rz, 'YXZ');
     g.add(p);
   };
-  pil([0.45, 0.45, 0.16], [2.6, 0.66, 3.0], Math.PI * 0.75, -0.35, m.pillowWhite);
-  pil([0.45, 0.45, 0.16], [2.52, 0.64, 2.66], -Math.PI / 2 - 0.2, -0.3, m.pillowRose);
-  pil([0.4, 0.4, 0.15], [2.36, 0.62, 3.08], Math.PI + 0.3, -0.3, m.pillowMustard);
-  pil([0.42, 0.42, 0.15], [2.62, 0.63, 2.2], -Math.PI / 2 + 0.1, -0.35, m.pillowPeach);
+  // pillows leaning on the reclined backs: a big one set diagonally in the corner, a smaller one
+  // tucked in front of it on each side, and one at the north end under the headrest
+  const lean = (u: number) => u + 0.07; // pillow centre u, just in front of the cushion face
+  pil([0.5, 0.5, 0.18], [E.x1 - 0.44, 0.68, S.z1 - 0.44], -Math.PI * 0.75, -0.45, 0, m.pillowRose);
+  pil([0.44, 0.44, 0.16], [E.x1 - lean(0.29), 0.65, 2.66], -Math.PI / 2 - 0.22, -0.4, 0.07, m.pillowWhite);
+  pil([0.38, 0.38, 0.14], [2.3, 0.62, S.z1 - lean(0.3)], Math.PI + 0.25, -0.38, -0.09, m.pillowMustard);
+  pil([0.42, 0.42, 0.15], [E.x1 - lean(0.27), 0.64, 0.98], -Math.PI / 2 + 0.1, -0.42, -0.05, m.pillowPeach);
   return g;
 }
 
