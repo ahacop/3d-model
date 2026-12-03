@@ -26,7 +26,8 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VIEWER_BASE: /3d-model-anything/
+          # the Pages path is the repository name, so a rename or fork deploys to the right place
+          VIEWER_BASE: /${{ github.event.repository.name }}/
           # personal captures (photos, LiDAR scan) are never deployed: disable Scan/Overlay
           VITE_SCAN: 'off'
           # publish only the dark-oak TV-wall plan (the other rooms stay in the repo)
