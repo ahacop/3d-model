@@ -120,26 +120,48 @@ function welt(a: number, b: number, z: number, rc: number, m: THREE.Material) {
 // back cushions leaning on a lower back frame, and bolster headrests on black brackets.
 function sofa(m: Mats) {
   const g = group('sectional-sofa');
-  const LEG = 0.12, RAIL = 0.24, SEAT = 0.44, INSET = 0.018;
+  // Osaka model (pCon catalogue): 15 cm legs, a 14 cm base platform, 17 cm seat cushions to 0.45;
+  // this one sits a centimetre lower (seat 0.44 in the scan)
+  const LEG = 0.14, RAIL = 0.28, SEAT = 0.44, INSET = 0.025;
   const E = { x0: 2.1, x1: 2.98, z0: 0.58 }, S = { x0: 0.78, z0: 2.48, z1: 3.47 };
   const BACK_E = 2.8, BACK_S = 3.29; // inner face of the back frames (east: catalogue depth 87.5, clear of the pilaster at x 3.065)
   const ARM = E.z0 + 0.15;
-  // base rails: one per section, set in under the seat cushions
-  g.add(puffy([E.x0 + INSET, LEG, ARM], [E.x1, RAIL, S.z1], 0.02, m.sofaDark));
-  g.add(puffy([S.x0 + INSET, LEG, S.z0 + INSET], [E.x0 + INSET + 0.01, RAIL, S.z1], 0.02, m.sofaDark));
-  // chrome legs: slim, slightly tapered, a little in from the corners
-  for (const [x, z] of [[E.x0 + 0.07, E.z0 + 0.07], [E.x1 - 0.07, E.z0 + 0.07], [E.x0 + 0.07, 1.6], [E.x1 - 0.07, 1.6], [S.x0 + 0.07, S.z0 + 0.07], [S.x0 + 0.07, S.z1 - 0.07], [E.x0 + 0.07, S.z0 + 0.07], [E.x1 - 0.07, S.z1 - 0.07], [1.45, S.z1 - 0.07]]) {
-    g.add(cylinder(0.012, LEG, [x, LEG / 2, z], m.brushedSteel, 12, 0.009));
-  }
-  // back frames: a wedge in section, full depth at the seat and slanting back to 9 cm at the top, its
-  // front face parallel to the reclined cushion leaning on it (photo 28, chaise cushion end on)
+  // base platforms: one per section, the full depth under the frames, in the sofa fabric; the seat
+  // cushions overhang them by 2.5 cm at the front (the shadow line in photos 28 and 150)
+  g.add(puffy([E.x0 + INSET, LEG, ARM], [E.x1, RAIL, S.z1], 0.02, m.sofa, { crown: 0.004, bulge: 0.004 }));
+  g.add(puffy([S.x0 + INSET, LEG, S.z0 + INSET], [E.x0 + INSET + 0.01, RAIL, S.z1], 0.02, m.sofa, { crown: 0.004, bulge: 0.004 }));
+  // chrome legs (Osaka model): a 19 mm round rod standing at the platform's outer corner, rising
+  // straight for 9 cm, then cranked diagonally 5 cm in on each axis to a 7.5 cm square mounting plate
+  const leg = (px: number, pz: number, sx: number, sz: number) => {
+    const f = new THREE.Vector3(px + 0.05 * sx, 0, pz + 0.05 * sz);
+    const top = new THREE.Vector3(px, LEG - 0.006, pz);
+    const path = new THREE.CurvePath<THREE.Vector3>();
+    const b0 = new THREE.Vector3(f.x, 0.08, f.z), b1 = new THREE.Vector3(px + 0.04 * sx, 0.104, pz + 0.04 * sz);
+    path.add(new THREE.LineCurve3(f, b0));
+    path.add(new THREE.QuadraticBezierCurve3(b0, new THREE.Vector3(f.x, 0.095, f.z), b1));
+    const b2 = new THREE.Vector3(px + 0.008 * sx, 0.126, pz + 0.008 * sz);
+    path.add(new THREE.LineCurve3(b1, b2));
+    path.add(new THREE.QuadraticBezierCurve3(b2, new THREE.Vector3(px, 0.13, pz), top));
+    g.add(mesh(new THREE.TubeGeometry(path, 40, 0.0095, 12, false), m.brushedSteel));
+    g.add(cylinder(0.0095, 0.004, [f.x, 0.002, f.z], m.brushedSteel, 12)); // foot cap
+    g.add(box([0.075, 0.006, 0.075], [px, LEG - 0.003, pz], m.brushedSteel));
+  };
+  const LI = 0.06; // plate centre in from the platform edges
+  const fx = E.x0 + INSET + LI, bx = E.x1 - LI;
+  for (const [x, z, sx, sz] of [
+    [fx, ARM + LI, -1, -1], [bx, ARM + LI, 1, -1], [fx, 1.6, -1, 1], [bx, 1.6, 1, 1], [bx, S.z1 - LI, 1, 1], // east section
+    [S.x0 + INSET + LI, S.z0 + INSET + LI, -1, -1], [S.x0 + INSET + LI, S.z1 - LI, -1, 1], [1.45, S.z1 - LI, 1, 1], [fx, S.z0 + INSET + LI, 1, -1], // chaise
+  ] as const) leg(x, z, sx, sz);
+  // back frames: a wedge in section, its front face slanting back about 19° (photo 28, chaise cushion
+  // end on). From BoConcept's Osaka model (pCon catalogue, section mid seat): 15 cm deep at seat
+  // height, 7.5 cm at the 0.655 top, the slope carrying on down behind the seat cushion
   const frame = (length: number) => {
-    const r = 0.025, top = 0.66, base = LEG + 0.01, deep = 0.18, thin = 0.09;
+    const r = 0.025, top = 0.66, base = LEG + 0.01, deep = 0.22, thin = 0.075;
     // profile in (−u, y), u in from the sofa's back edge; inset by the bevel radius
     const sh = new THREE.Shape();
     sh.moveTo(-r, base + r);
     sh.lineTo(-(deep - r), base + r);
-    sh.lineTo(-(deep - r), SEAT);
+    sh.lineTo(-(deep - r), RAIL);
     sh.lineTo(-(thin - r), top - r);
     sh.lineTo(-r, top - r);
     sh.closePath();
@@ -155,8 +177,13 @@ function sofa(m: Mats) {
   fs.rotation.y = -Math.PI / 2;
   fs.position.set(E.x1, 0, S.z1);
   g.add(fs);
-  // slim track arm at the north end, down to the base rail (photo 150)
-  g.add(puffy([E.x0, LEG + 0.01, E.z0], [E.x1, 0.67, ARM], 0.035, m.sofa, { crown: 0.012, bulge: 0.008 }));
+  // slim track arm at the north end, down to the base rail (photo 150). Osaka model: a 7.5 cm panel
+  // leaning out 4.5° from its foot beside the seat, which is what makes the arms look flared
+  const arm = new THREE.Group();
+  arm.add(puffy([E.x0, 0, -0.075], [E.x1, 0.67 - LEG - 0.01, 0], 0.03, m.sofa, { crown: 0.01, bulge: 0.006 }));
+  arm.position.set(0, LEG + 0.01, ARM - 0.005);
+  arm.rotation.x = -0.08;
+  g.add(arm);
   // thick box seat cushions with blind tufts on a 22 cm grid
   const seat = (x0: number, x1: number, z0: number, z1: number, skip = (_x: number, _z: number) => false) => {
     const w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
@@ -174,23 +201,31 @@ function sofa(m: Mats) {
   // chaise: one long tufted cushion; no tufts hidden under its back cushion
   seat(S.x0, E.x0, S.z0, S.z1 - 0.02, (x, z) => x > 1.12 && z > BACK_S - 0.14);
   // welted box back cushions, leaning back on the frames
+  // Osaka model: the cushion is a slight wedge, 16 cm through at the bottom and 18.5 cm near the top,
+  // with a well-rounded top; WEDGE scales the thickness ±8% from bottom to top
+  const WEDGE = 0.08;
+  const wedge = (o: THREE.Mesh, h: number) => {
+    const pos = o.geometry.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) pos.setZ(i, pos.getZ(i) * (1 + (WEDGE * pos.getY(i)) / (h / 2)));
+    o.geometry.computeVertexNormals();
+    return o;
+  };
   const backCushion = (c: V3, size: V3, rotY: number, tilt: number) => {
-    const [w, h, d] = size, r = 0.045;
+    const [w, h, d] = size, r = 0.055;
     const b = new THREE.Group();
-    b.add(mesh(puffyGeometry(size, r, { crown: 0.012, bulge: 0.012 }), m.sofa));
+    b.add(wedge(mesh(puffyGeometry(size, r, { crown: 0.014, bulge: 0.012 }), m.sofa), h));
     const e = r * (1 - Math.SQRT1_2);
-    for (const z of [d / 2 - e, -d / 2 + e]) b.add(welt(w / 2 - e, h / 2 - e, z, r * 0.8, m.sofaDark));
+    for (const z of [d / 2 - e, -d / 2 + e]) b.add(wedge(welt(w / 2 - e, h / 2 - e, z, r * 0.8, m.sofaDark), h));
     b.position.set(...c);
     b.rotation.set(0, rotY, 0);
     b.rotateX(-tilt);
     g.add(b);
   };
-  // Back cushions from the LiDAR mesh: the front face runs from 33 cm in front of the sofa's back at
-  // seat level to 20 cm at the top (0.79), so they recline about 23°, much more than they look head on.
-  // Photo 28 (chaise cushion seen end on) gives about 15 cm of thickness. Positions are measured as
-  // u, the distance in from the sofa's back edge.
-  const BT = 0.15, BH = 0.33, TILT = 0.4, BY = 0.62;
-  const BU = 0.27 - BT / 2 / Math.cos(TILT); // cushion centre; front face at u 0.27 at mid height
+  // Back cushions: 17 cm thick at mid height, reclined 16° (with the wedge: back face 19°, front 13°,
+  // as in the Osaka model section), their backs resting on the slanted frame; the front face lands 27 cm
+  // in from the sofa's back at mid height, as in the LiDAR mesh. u is the distance in from the back edge.
+  const BT = 0.17, BH = 0.3, TILT = 0.28, BY = 0.62;
+  const BU = 0.09 + BT / 2 / Math.cos(TILT); // back face on the frame slope (u 0.09 at mid height)
   for (const [z0, z1] of [[ARM, 1.6], [1.6, S.z0], [S.z0, S.z1 - 0.17]] as const) backCushion([E.x1 - BU, BY, (z0 + z1) / 2], [z1 - z0 - 0.015, BH, BT], -Math.PI / 2, TILT);
   // two along the south (door) wall: the chaise's and the corner seat's, which the scan lost behind the pillows
   for (const [x0, x1] of [[1.17, E.x0], [E.x0, E.x1 - 0.27]] as const) backCushion([(x0 + x1) / 2, BY, S.z1 - BU], [x1 - x0 - 0.015, BH, BT], Math.PI, TILT);
